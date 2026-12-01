@@ -1,6 +1,7 @@
 #JS with AI
 #Requires -RunAsAdministrator
 #untested Draft
+# https://github.com/jselinger/General-Scripts/blob/main/Powershell/Update-VMwareToolsFromWeb.ps1
 
 <#
 .SYNOPSIS
