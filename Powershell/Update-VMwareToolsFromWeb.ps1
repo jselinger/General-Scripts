@@ -88,18 +88,36 @@ if ($PSCmdlet.ShouldProcess($env:COMPUTERNAME, "Download $($latest.FileName) and
     if ($sig.Status -ne 'Valid') { throw "Installer signature is $($sig.Status). Aborting." }
     Write-Host "Signature OK: $($sig.SignerCertificate.Subject)"
 
-    # ---------- 4. Install ----------
-    $log      = Join-Path $env:TEMP 'vmtools_upgrade.log'
+# ---------- 4. Install ----------
+    $log       = Join-Path $env:TEMP 'vmtools_msi.log'
     $rebootArg = if ($Reboot) { 'REBOOT=R' } else { 'REBOOT=ReallySuppress' }
-    $argList  = "/S /v`"/qn $rebootArg /l*v \`"$log\`"`""
+
+    # VMware bootstrapper syntax: /v"<msiexec args>" with DOUBLED quotes around paths
+    $argList = '/S /v"/qn {0} /l*v ""{1}"""' -f $rebootArg, $log
+    Write-Host "Running: $installer $argList"
+
+    Remove-Item $log -Force -ErrorAction SilentlyContinue
+    $before = Get-InstalledToolsVersion
     $p = Start-Process -FilePath $installer -ArgumentList $argList -Wait -PassThru
 
     switch ($p.ExitCode) {
-        0       { Write-Host "Upgrade complete." -ForegroundColor Green }
-        3010    { Write-Host "Upgrade complete. Reboot required." -ForegroundColor Yellow }
+        0       { Write-Host "Installer returned 0." -ForegroundColor Green }
+        3010    { Write-Host "Installer returned 3010: reboot required." -ForegroundColor Yellow }
         default { Write-Warning "Installer exit code $($p.ExitCode). See $log" }
     }
 
-    Write-Host "Now installed: $(Get-InstalledToolsVersion)"
+    # The bootstrapper returns 0 even when it rejects its arguments, so verify the result
+    $after = Get-InstalledToolsVersion
+    if (-not (Test-Path $log)) {
+        Write-Warning "MSI log '$log' was not created. The installer probably did not run (check the arguments)."
+    }
+    if ($after -and $after -ge $latest.Version) {
+        Write-Host "Now installed: $after" -ForegroundColor Green
+    } elseif ($p.ExitCode -eq 3010) {
+        Write-Host "Installed, but the new version will show after a reboot. (Before: $before, now: $after)" -ForegroundColor Yellow
+    } else {
+        Write-Warning "Version unchanged ($before -> $after). Upgrade did not complete."
+    }
+
     if (-not $KeepInstaller) { Remove-Item $installer -Force -ErrorAction SilentlyContinue }
 }
