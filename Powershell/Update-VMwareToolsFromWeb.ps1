@@ -97,6 +97,9 @@ if ($PSCmdlet.ShouldProcess($env:COMPUTERNAME, "Download $($latest.FileName) and
 
     Remove-Item $log -Force -ErrorAction SilentlyContinue
     $before = Get-InstalledToolsVersion
+	
+	Stop-Service -Name VGAuthService  ## special helperstep that gets Locked preventing updates
+	
     $p = Start-Process -FilePath $installer -ArgumentList $argList -Wait -PassThru
 
     switch ($p.ExitCode) {
