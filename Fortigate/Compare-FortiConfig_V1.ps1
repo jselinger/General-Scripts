@@ -21,7 +21,7 @@ _V1.0
     - Re-ordering of entries is ignored. Only content differences are reported.
     - Added/removed encrypted values are shown masked as <encrypted>.
 
-    Two files are written:
+    Two files are written (the CLI script omits 'set uuid' lines; the report keeps them):
       1. A readable diff report  (+ added, - removed, unmarked = context)
       2. A paste-ready CLI change script that takes the reference config to the
          difference config (set / unset / delete). Skip with -NoCli.
@@ -188,7 +188,10 @@ function Get-ReportDiff($Old, $New, [int]$Depth) {
 function Get-CliBlock($Node, [int]$Depth) {
     $ind = '    ' * $Depth
     "$ind$($Node.Header)"
-    foreach ($v in $Node.Settings.Values) { "$ind    $v" }
+    foreach ($k in $Node.Settings.Keys) {
+        if ($k -eq 'uuid') { continue }   # uuid is not carried into the CLI script
+        "$ind    $($Node.Settings[$k])"
+    }
     foreach ($c in $Node.Children.Values) { Get-CliBlock $c ($Depth + 1) }
     "$ind$(Get-Closer $Node.Header)"
 }
@@ -197,6 +200,7 @@ function Get-CliDiff($Old, $New, [int]$Depth) {
     $ind = '    ' * $Depth
 
     foreach ($k in (Get-KeyUnion $Old.Settings $New.Settings)) {
+        if ($k -eq 'uuid') { continue }   # uuid is not carried into the CLI script
         $a = $null; $b = $null
         if ($Old.Settings.Contains($k)) { $a = [string]$Old.Settings[$k] }
         if ($New.Settings.Contains($k)) { $b = [string]$New.Settings[$k] }
@@ -259,7 +263,7 @@ if (-not $NoCli) {
     $cli = @(Get-CliDiff $old $new 0)
     $cliHeader = @(
         '# FortiGate CLI change script: reference -> difference'
-        '# Review before pasting. Encrypted value changes are NOT included.'
+        '# Review before pasting. Encrypted value and uuid changes are NOT included.'
         ''
     )
     [System.IO.File]::WriteAllLines($CliOutputPath, [string[]]($cliHeader + $cli))
