@@ -21,7 +21,8 @@ _V1.0
     - Re-ordering of entries is ignored. Only content differences are reported.
     - Added/removed encrypted values are shown masked as <encrypted>.
 
-    Two files are written (the CLI script omits 'set uuid' lines; the report keeps them):
+    Two files are written (the CLI script omits 'set uuid' lines and the
+    'config firewall internet-service-name' section; the report keeps them):
       1. A readable diff report  (+ added, - removed, unmarked = context)
       2. A paste-ready CLI change script that takes the reference config to the
          difference config (set / unset / delete). Skip with -NoCli.
@@ -54,6 +55,10 @@ if ($OutputPath)    { $OutputPath    = $OutputPath.Trim().Trim('"').Trim("'") }
 if ($CliOutputPath) { $CliOutputPath = $CliOutputPath.Trim().Trim('"').Trim("'") }
 
 $script:EncPattern = '(?s)^(set|append)\s+\S+\s+(ENC\s|"?-----BEGIN)'
+# Sections whose changes are left out of the CLI change script (the diff report still shows them)
+$script:CliIgnoreSections = @(
+    'config firewall internet-service-name'
+)
 $script:Stats = @{ Added = 0; Removed = 0; Changed = 0; EncryptedIgnored = 0 }
 
 # ---------------------------------------------------------------- helpers
@@ -215,6 +220,7 @@ function Get-CliDiff($Old, $New, [int]$Depth) {
     }
 
     foreach ($h in (Get-KeyUnion $Old.Children $New.Children)) {
+        if ($script:CliIgnoreSections -contains $h) { continue }   # section ignored in CLI script
         $hasO = $Old.Children.Contains($h)
         $hasN = $New.Children.Contains($h)
         if ($hasO -and $hasN) {
@@ -263,7 +269,7 @@ if (-not $NoCli) {
     $cli = @(Get-CliDiff $old $new 0)
     $cliHeader = @(
         '# FortiGate CLI change script: reference -> difference'
-        '# Review before pasting. Encrypted value and uuid changes are NOT included.'
+        '# Review before pasting. Encrypted value, uuid and internet-service-name changes are NOT included.'
         ''
     )
     [System.IO.File]::WriteAllLines($CliOutputPath, [string[]]($cliHeader + $cli))
