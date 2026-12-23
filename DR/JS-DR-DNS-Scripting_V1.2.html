@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="Script-BY" content="Josh Selinger with AI">
+<meta name="git" content="https://github.com/jselinger/General-Scripts/tree/main/DR">
+<meta name="description" content="Offline Windows DNS change, disaster recovery and PowerShell script generator">
+<meta name="application-name" content="JS-DR-DNS-Scripting">
+<meta name="version" content="1.2">
+<meta name="dns-record-environments" content="Original IP, DR Production, DR Test">
+<meta name="json-schema-version" content="2">
+<title>JS-DR-DNS-Scripting</title>
+<style>
+:root{color-scheme:light;--ink:#14243a;--muted:#53677d;--line:#d9e3ed;--bg:#f0f4f8;--panel:#fff;--accent:#1762ac;--accent-dark:#124a83;--red:#aa2636;--soft:#edf5ff;--green:#19734c;--radius:9px}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:#15334f;color:white;padding:21px max(22px,calc((100vw - 1510px)/2));display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand-icon{width:42px;height:42px;border:1px solid #7ba4c9;border-radius:10px;display:grid;place-items:center;color:#c6e6ff;font-weight:750;letter-spacing:-1px;font-size:16px}
+h1,h2,h3,p{margin:0}h1{font-size:23px;letter-spacing:-.45px;line-height:1.25}header p{font-size:12px;color:#c8d8e8;margin-top:3px}nav{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+button{font:inherit;font-weight:600;border:1px solid #c7d4e0;border-radius:6px;padding:8px 12px;background:#fff;color:var(--ink);cursor:pointer;display:inline-flex;gap:6px;align-items:center;justify-content:center;white-space:nowrap}button:hover{background:#eaf1f8}button:disabled{opacity:.43;cursor:not-allowed}button.primary{background:var(--accent);border-color:var(--accent);color:white}button.primary:hover{background:var(--accent-dark)}button.danger{color:var(--red)}nav button{background:#254762;color:#fff;border-color:#456982}nav button:hover{background:#365e7d}nav button.primary{background:#e5f1ff;color:#15334f;border-color:#e5f1ff}nav button.primary:hover{background:#c5e0ff}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #88b8e8;outline-offset:2px}
+main{max-width:1550px;margin:0 auto;padding:22px;display:grid;gap:18px}section,.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 1px 3px #193a5710}
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 18px;border-bottom:1px solid var(--line)}
+h2{font-size:17px;letter-spacing:-.2px}h3{font-size:14px}small,.muted{color:var(--muted);font-size:12px}.defaults{padding:13px 17px;display:flex;gap:24px;align-items:center;flex-wrap:wrap}.defaults strong{font-size:13px}.defaults .setting{display:flex;gap:7px;align-items:baseline}.defaults .setting span{color:var(--muted);font-size:12px}.defaults button{margin-left:auto;padding:6px 10px}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.count{color:var(--muted);font-size:12px}.table-scroll{overflow:auto;max-height:54vh}table{border-collapse:collapse;width:100%;text-align:left;min-width:1000px}thead{position:sticky;top:0;z-index:1;background:#f5f8fc}th{color:#4d647a;text-transform:uppercase;letter-spacing:.055em;font-size:10px;padding:11px 10px;border-bottom:1px solid var(--line);white-space:nowrap}td{padding:10px;border-bottom:1px solid #e6edf4;vertical-align:middle;overflow-wrap:anywhere}tr:last-child td{border-bottom:none}tr.editing{background:#ecf5ff}tr.disabled-row{color:#8291a2;background:#f9fafb}tr.disabled-row .type{opacity:.7}.mono{font-family:Consolas,"SFMono-Regular",monospace;font-size:12px}.type{display:inline-block;background:#e7eef6;border-radius:4px;color:#35516d;padding:3px 7px;font-size:11px;font-weight:700}.action-pill{display:inline-block;border-radius:4px;padding:3px 7px;font-size:11px;font-weight:700;background:#e8f2ff;color:#215f9e}.action-pill.add{background:#e5f5ec;color:#176a45}.action-pill.delete{background:#fbecef;color:#993041}.actions{display:flex;gap:4px;align-items:center;white-space:nowrap}.actions button{padding:5px 8px;font-size:12px}.value-cell{min-width:135px;max-width:300px}.value-cell small{display:block}.empty{padding:36px;text-align:center;color:var(--muted)}.empty strong{display:block;font-size:15px;color:var(--ink);margin-bottom:5px}
+.form-body{padding:18px}.form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:4px;min-width:0}.field label,legend{font-size:12px;font-weight:650;color:#344d65}.field input,.field select,.field textarea,dialog textarea{width:100%;font:inherit;background:#fff;border:1px solid #c8d5e2;border-radius:6px;padding:9px 10px;color:var(--ink);min-width:0}.field textarea{resize:vertical;min-height:66px}.field input::placeholder,.field textarea::placeholder{color:#8394a6}.check{display:flex;align-items:center;gap:8px;font-size:13px}.check input{width:16px;height:16px;accent-color:var(--accent);flex:none}.sides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0 14px}.side{border:1px solid var(--line);border-radius:8px;padding:14px;background:#fafcfe;display:flex;flex-direction:column;gap:11px;min-width:0}.side.dr{background:#f6faff;border-color:#c6dbed}.side-header{display:flex;align-items:center;justify-content:space-between;gap:8px}.side-header .code{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#43637e}.side-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.side-empty{font-size:13px;color:var(--muted);padding:12px 0}.form-bottom{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}.form-bottom .push{margin-left:auto}.notice{padding:10px 13px;border-radius:6px;background:#f0f6fc;color:#35536e;font-size:12px}.notice.error{background:#fff0f1;color:#9a2532}.notice.ok{background:#e9f6ef;color:#176a45}.status{min-height:22px;font-size:12px;color:var(--muted);margin:0 2px}.status.good{color:var(--green)}.status.bad{color:var(--red)}footer{max-width:1550px;margin:0 auto;padding:0 24px 20px;color:#62778b;font-size:12px;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
+dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,calc(100vw - 28px));max-height:calc(100vh - 28px);box-shadow:0 15px 60px #0c233e42;color:var(--ink)}dialog::backdrop{background:#0d263eb5}dialog .dialog-head{padding:17px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}dialog .dialog-head button{padding:4px 10px;font-size:17px}dialog .dialog-body{padding:18px;display:grid;gap:12px}dialog .dialog-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:13px 18px;border-top:1px solid var(--line)}dialog textarea{resize:vertical;font-family:Consolas,"SFMono-Regular",monospace;font-size:12px;min-height:250px;height:43vh;white-space:pre;overflow:auto}dialog .setting-form{display:grid;grid-template-columns:1fr 1fr;gap:14px}.dialog-head h2{font-size:18px}.script-options{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sr-only{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden} [hidden]{display:none!important}
+@media(max-width:900px){header{padding:16px}nav{margin-left:0;width:100%}main{padding:12px}.form-grid{grid-template-columns:1fr 1fr}.sides{grid-template-columns:1fr}.table-scroll{max-height:none}.defaults{gap:12px}}@media(max-width:520px){.form-grid,.side-grid,.script-options,dialog .setting-form{grid-template-columns:1fr}.form-body{padding:13px}nav button{font-size:12px;padding:7px 9px}.form-bottom .push{margin-left:0}.section-heading{padding:13px}.defaults button{margin-left:0}}
+#rName,#originalValue,#prodValue,#testValue,#sClient,#sServer,#sZone,#rServer,#rZone{background:#e2efff;border-color:#8db6e9} #rName:focus,#originalValue:focus,#prodValue:focus,#testValue:focus{background:#d6e9ff}
+.server-override{max-width:170px}.server-override input{white-space:nowrap;overflow-x:auto}.value-cell{min-width:105px;max-width:235px}.status{white-space:pre-wrap;overflow-wrap:anywhere}#csvOptions{display:grid;gap:6px}.form-grid{grid-template-columns:minmax(110px,0.6fr) repeat(3,minmax(0,1fr))}@media(max-width:900px){.form-grid{grid-template-columns:1fr 1fr}}@media(max-width:520px){.form-grid{grid-template-columns:1fr}.server-override{max-width:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-icon" aria-hidden="true">DNS</div>
+  <div><h1>JS-DR-DNS-Scripting</h1><p>Windows DNS change planner · offline</p></div>
+  <nav aria-label="Application menu">
+    <button id="importBtn" type="button">Import JSON</button>
+    <button id="csvBtn" type="button">Import CSV</button>
+    <button id="exportBtn" type="button">Export JSON</button>
+    <button id="scriptBtn" type="button" class="primary">Export PowerShell</button>
+    <button id="settingsBtn" type="button">Settings</button>
+  </nav>
+</header>
+<main>
+  <div class="panel defaults" aria-label="Default configuration">
+    <div class="setting"><span>Client Name</span><strong id="clientNameText">Not set</strong></div>
+    <div class="setting"><span>Default DNS server</span><strong id="defaultServerText">Local computer</strong></div>
+    <div class="setting"><span>Default zone</span><strong id="defaultZoneText">Not set</strong></div>
+    <div class="setting"><span>On error</span><strong id="errorModeText">Continue</strong></div>
+    <div class="setting"><span>Overwrite unexpected IP</span><strong id="overwriteText">On</strong></div>
+    <div class="setting"><span>Autosave</span><strong id="autosaveText">On</strong></div>
+    <button type="button" id="editDefaultsBtn">Edit defaults</button>
+  </div>
+  <section>
+    <div class="section-heading">
+      <div><h2>DNS records</h2><p id="count" class="count">0 records</p></div>
+      <div class="toolbar">
+        <button type="button" id="sampleBtn">Load example</button>
+        <button type="button" id="clearBtn" class="danger">Clear records</button>
+        <button type="button" id="newBtn" class="primary">+ Add record</button>
+      </div>
+    </div>
+    <div class="table-scroll" id="tableScroll">
+      <table id="recordsTable" aria-label="DNS plan">
+        <thead><tr><th>Order</th><th>Enabled</th><th>Server / zone</th><th>Name</th><th>Type</th><th>Action</th><th>Original IP</th><th>DR Production</th><th>DR Test</th><th>Actions</th></tr></thead>
+        <tbody id="recordsBody"></tbody>
+      </table>
+      <div id="emptyRecords" class="empty"><strong>No DNS records yet</strong>Add your first record below, load an example, or import a CSV or JSON plan.</div>
+    </div>
+  </section>
+  <section id="editor">
+    <div class="section-heading"><div><h2 id="formTitle">Add DNS record</h2><p class="muted">Use a relative record name, or @ for the zone apex.</p></div><button id="resetFormBtn" type="button">Reset form</button></div>
+    <form id="recordForm" class="form-body" novalidate>
+      <div class="form-grid">
+        <div class="field server-override"><label for="rServer">DNS server override</label><input id="rServer" placeholder="Use default server" autocomplete="off"></div>
+        <div class="field"><label for="rZone">DNS zone override</label><input id="rZone" placeholder="Use default zone" autocomplete="off"></div>
+        <div class="field"><label for="rName">Record name *</label><input id="rName" placeholder="app01" autocomplete="off"></div>
+        <div class="field"><label for="rType">Record type *</label><select id="rType"><option>A</option><option>AAAA</option><option>CNAME</option><option>PTR</option><option>MX</option><option>TXT</option><option>SRV</option></select></div>
+        <div class="field"><label for="rAction">DNS operation *</label><select id="rAction"><option value="update">Update existing</option><option value="add">Add</option><option value="upsert" selected>Add or update</option><option value="delete">Delete</option></select></div>
+        <div class="field" style="grid-column:span 2"><label for="rNotes">Notes / description</label><input id="rNotes" maxlength="500" placeholder="Optional" autocomplete="off"></div>
+        <div class="field" style="justify-content:center"><label class="check"><input id="rEnabled" type="checkbox" checked> Include in scripts</label><label class="check" id="ptrLabel" hidden><input id="rPtr" type="checkbox" checked> Manage PTR automatically</label></div>
+      </div>
+      <div class="sides">
+        <div class="side" id="originalSide"><div class="side-header"><h3 id="originalHeading">Original IP</h3></div><div id="originalFields"></div></div>
+        <div class="side dr" id="prodSide"><div class="side-header"><h3>DR Production</h3></div><div id="prodFields"></div></div>
+        <div class="side dr" id="testSide"><div class="side-header"><h3>DR Test</h3></div><div id="testFields"></div></div>
+      </div>
+      <p id="operationHelp" class="notice"></p>
+      <div class="form-bottom"><span class="status" id="formStatus" role="status" aria-live="polite"></span><span class="push"></span><button type="button" id="cancelEditBtn" hidden>Cancel edit</button><button type="submit" class="primary" id="saveRecordBtn">Add record</button></div>
+    </form>
+  </section>
+  <p id="appStatus" role="status" aria-live="polite" class="status"></p>
+</main>
+<footer><span>JS-DR-DNS-Scripting · V 1.2</span><span>Script-BY: Josh Selinger with AI</span></footer>
+<dialog id="textDialog" aria-labelledby="dialogTitle">
+  <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" id="closeText" aria-label="Close popup">×</button></div>
+  <div class="dialog-body">
+    <p id="dialogIntro" class="muted"></p>
+    <div class="script-options" id="scriptOptions" hidden>
+      <div class="field"><label for="scriptMode">Script mode</label><select id="scriptMode"><option value="set-dr-production">Set DR Production</option><option value="set-dr-test">Set DR Test</option><option value="set-original">Restore Original IP</option><option value="validate-dr-production">Validate DR Production</option><option value="validate-dr-test">Validate DR Test</option><option value="validate-original">Validate Original IP</option></select></div>
+      <div class="field"><label for="scriptError">On error</label><select id="scriptError"><option value="stop">Stop on first error</option><option value="continue">Continue processing</option></select></div>
+    </div>
+    <div id="scriptNote" class="notice" hidden></div>
+    <div id="csvOptions" hidden><div class="field"><label for="csvMode">Import mode</label><select id="csvMode"><option value="append">Append records</option><option value="replace">Replace all records</option></select></div><small>Header: Servername,ProdIP,DRIP,DRTESTIP. Servername is required; any IP may be blank. Use relative names or full names in the default DNS zone.</small></div>
+    <label class="sr-only" for="dialogText">JSON or PowerShell text</label><textarea id="dialogText" spellcheck="false" wrap="off"></textarea>
+    <div id="dialogStatus" role="status" aria-live="polite" class="status"></div>
+  </div>
+  <div class="dialog-actions"><button id="dialogCancel" type="button">Close</button><button id="dialogCopy" type="button">Copy text</button><button id="dialogDownload" type="button">Download file</button><button id="dialogImport" class="primary" type="button">Validate and import</button></div>
+</dialog>
+<dialog id="settingsDialog" aria-labelledby="settingsTitle">
+  <div class="dialog-head"><h2 id="settingsTitle">Settings</h2><button type="button" id="closeSettings" aria-label="Close settings">×</button></div>
+  <form id="settingsForm" novalidate>
+    <div class="dialog-body">
+      <div class="setting-form">
+        <div class="field"><label for="sClient">Client Name</label><input id="sClient" maxlength="200" placeholder="Client or organization"></div>
+        <div class="field"><label for="sServer">Default DNS server</label><input id="sServer" placeholder="DC01.example.local"><small>Blank uses the computer running the script.</small></div>
+        <div class="field"><label for="sZone">Default DNS zone</label><input id="sZone" placeholder="example.local"><small>Individual records can override this.</small></div>
+        <div class="field"><label for="sError">Default error handling</label><select id="sError"><option value="stop">Stop on first error</option><option value="continue" selected>Continue processing</option></select></div>
+      </div>
+      <label class="check"><input id="sOverwrite" type="checkbox" checked> Overwrite an unexpected IP when exactly one matching A or AAAA record exists</label>
+      <small>Applies to Update and Add or update only. Multiple ambiguous addresses are never overwritten by this option.</small>
+      <label class="check"><input id="sCleanupPtr" type="checkbox"> Remove old IP PTR after successful forward and new PTR changes (optional)</label>
+      <small>Only a matching old PTR is removed. Missing reverse zones and PTR failures never stop the script.</small>
+      <label class="check"><input id="sAutosave" type="checkbox"> Automatically save state in this browser (if supported)</label>
+      <p class="notice">JSON export is the reliable portable backup. Local file storage varies by browser. No information is transmitted by this application.</p>
+      <div id="settingsStatus" role="status" class="status"></div>
+    </div>
+    <div class="dialog-actions"><button type="button" id="settingsCancel">Cancel</button><button type="submit" class="primary">Save settings</button></div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+const VERSION="1.2", AUTHOR="Josh Selinger with AI", GIT="https://github.com/jselinger/General-Scripts/tree/main/DR", FORMAT="JS-DR-DNS-Scripting", SCHEMA=2;
+const STORAGE_KEY="js-dr-dns-scripting.state.v2";
+const TYPES=["A","AAAA","CNAME","PTR","MX","TXT","SRV"];
+const ACTIONS={update:"Update",add:"Add",upsert:"Add or update",delete:"Delete"};
+const $=id=>document.getElementById(id);
+const clone=x=>JSON.parse(JSON.stringify(x));
+const blankSettings=()=>({clientName:"",defaultServer:"",defaultZone:"",defaultTtl:null,onError:"continue",overwriteUnexpectedAddress:true,cleanupOldPtr:false,autosave:true});
+const blankState=()=>({format:FORMAT,schemaVersion:SCHEMA,appVersion:VERSION,"Script-BY":AUTHOR,git:GIT,settings:blankSettings(),records:[]});
+let state=blankState(), editIndex=-1, popupMode="", storageAvailable=true;
+function status(id,message,kind=""){const el=$(id);el.textContent=message;el.className="status"+(kind?" "+kind:"");if(kind==="bad"&&message)window.alert(message);}
+function fail(msg){throw new Error(msg)}
+function obj(v,label){if(!v||typeof v!=="object"||Array.isArray(v))fail(label+" must be an object.");return v}
+function str(v,label,max=1024){if(typeof v!=="string"||v.length>max||v.includes("\u0000"))fail(label+" must be a string of at most "+max+" characters.");return v}
+function bool(v,label){if(typeof v!=="boolean")fail(label+" must be true or false.");return v}
+function int(v,label,max){if(typeof v!=="number"||!Number.isInteger(v)||v<0||v>max)fail(label+" must be a whole number from 0 to "+max+".");return v}
+function ttl(v,label){return v===null?null:int(v,label,2147483647)}
+function optionalInt(s,label,max=2147483647){if(s==="")return null;if(!/^\d+$/.test(s))fail(label+" must be a whole number.");return int(Number(s),label,max)}
+function dnsName(s,label,{owner=false,allowRoot=false,allowUnderscore=false}={}){
+  s=str(s,label,254).trim();
+  if(allowRoot&&s===".")return ".";
+  if(owner&&(s==="@"||s==="."))return "@";
+  if(!s)fail(label+" is required.");
+  if(owner&&s.endsWith("."))fail(label+" must be relative to the zone (no trailing dot).");
+  s=s.replace(/\.$/,"");if(s.length>253)fail(label+" is too long.");
+  const parts=s.split(".");
+  for(let i=0;i<parts.length;i++){
+    const p=parts[i];if(owner&&i===0&&p==="*")continue;
+    const re=(owner||allowUnderscore)?/^[a-zA-Z0-9_](?:[a-zA-Z0-9_-]{0,61}[a-zA-Z0-9_])?$/:/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/;
+    if(!re.test(p))fail(label+" contains an invalid DNS label: "+p);
+  }
+  return s.toLowerCase();
+}
+function ipv4(s,label){
+  const p=s.split(".");if(p.length!==4||p.some(x=>! /^(0|[1-9]\d{0,2})$/.test(x)||Number(x)>255))fail(label+" must be a valid IPv4 address.");
+  return p.map(Number).join(".");
+}
+function ipv6(s,label){
+  if(!/^[0-9a-fA-F:.]+$/.test(s)||!s.includes(":"))fail(label+" must be a valid IPv6 address (without a scope ID).");
+  try{return new URL("http://["+s+"]/").hostname.slice(1,-1).toLowerCase()}catch{fail(label+" must be a valid IPv6 address.")}
+}
+function server(v,label){
+  v=str(v,label,254).trim();if(!v)return "";
+  if(v.includes(":"))return ipv6(v,label);
+  if(/^\d+(?:\.\d+){3}$/.test(v))return ipv4(v,label);
+  return dnsName(v,label);
+}
+function normalizeSettings(input){
+  const s=obj(input,"Settings");
+  const zone=str(s.defaultZone,"Default zone",254).trim();
+  if(!["stop","continue"].includes(s.onError))fail("Invalid error handling setting.");
+  return {clientName:str(s.clientName??"","Client Name",200).replace(/[\r\n\t]+/g," ").trim(),defaultServer:server(s.defaultServer,"Default server"),defaultZone:zone?dnsName(zone,"Default zone",{allowUnderscore:true}):"",defaultTtl:ttl(s.defaultTtl??null,"Default TTL"),onError:s.onError,overwriteUnexpectedAddress:bool(s.overwriteUnexpectedAddress??true,"Overwrite unexpected IP"),cleanupOldPtr:bool(s.cleanupOldPtr??false,"Old PTR cleanup"),autosave:bool(s.autosave,"Autosave")};
+}
+function normalizeSide(input,type,label){
+  const x=obj(input,label), raw=str(x.value,label+" value",16000), result={value:"",ttl:ttl(x.ttl??null,label+" TTL")};
+  if(type==="TXT"){
+    if(raw.length===0)fail(label+" text is required.");
+    const lines=raw.replace(/\r\n?/g,"\n").split("\n");
+    if(lines.some(s=>!s.length||new TextEncoder().encode(s).length>254))fail(label+" TXT segments must be nonempty and no longer than 254 UTF-8 bytes per line.");
+    result.value=lines.join("\n");
+  }else{
+    const value=raw.trim();
+    if(type==="A")result.value=ipv4(value,label);
+    else if(type==="AAAA")result.value=ipv6(value,label);
+    else{
+      const n=dnsName(value,label+" target",{allowRoot:type==="MX"||type==="SRV"});
+      result.value=n==="."?".":n+".";
+    }
+  }
+  if(type==="MX"||type==="SRV")result.priority=int(x.priority,label+" priority",65535);
+  if(type==="SRV"){result.weight=int(x.weight,label+" weight",65535);result.port=int(x.port,label+" port",65535);}
+  return result;
+}
+function normalizeOptionalSide(input,type,label){
+  if(input===null||input===undefined)return null;
+  const x=obj(input,label),value=str(x.value,label+" value",16000);
+  if(type==="TXT"?value==="":value.trim()==="")return null;
+  return normalizeSide(x,type,label);
+}
+function normalizeRecord(input,settings,index){
+  const r=obj(input,"Record "+(index+1)), label="Record "+(index+1);
+  if(!TYPES.includes(r.type)||!Object.hasOwn(ACTIONS,r.action))fail(label+" has an unsupported type or operation.");
+  const z=str(r.zone,label+" zone",254).trim(), zone=z?dnsName(z,label+" zone",{allowUnderscore:true}):"";
+  const effectiveZone=zone||settings.defaultZone, name=dnsName(r.name,label+" name",{owner:true});
+  if(effectiveZone&&name!=="@"&&(name.length+effectiveZone.length+1)>253)fail(label+" full DNS name is too long.");
+  if(r.type==="CNAME"&&name==="@")fail(label+" cannot use a CNAME at the zone apex.");
+  if(r.type==="PTR"&&effectiveZone&&!/(^|\.)(in-addr|ip6)\.arpa$/i.test(effectiveZone))fail(label+" PTR records require a reverse lookup zone.");
+  const createPtr=bool(r.createPtr??["A","AAAA"].includes(r.type),label+" create PTR");
+  if(createPtr&&!["A","AAAA"].includes(r.type))fail(label+" can only create an automatic PTR for A or AAAA records.");
+  const original=normalizeOptionalSide(r.original,r.type,label+" Original IP");
+  const drProduction=normalizeOptionalSide(r.drProduction,r.type,label+" DR Production");
+  const drTest=normalizeOptionalSide(r.drTest,r.type,label+" DR Test");
+  return {enabled:bool(r.enabled,label+" enabled"),server:server(r.server,label+" server"),zone,name,type:r.type,action:r.action,original,drProduction,drTest,createPtr,notes:str(r.notes,label+" notes",500)};
+}
+function normalizeState(raw){
+  const x=obj(raw,"JSON");
+  if(x.format!==FORMAT||x.schemaVersion!==SCHEMA)fail("Not a supported "+FORMAT+" JSON state (schema "+SCHEMA+" required).");
+  const settings=normalizeSettings(x.settings);
+  if(!Array.isArray(x.records)||x.records.length>5000)fail("Records must be an array with no more than 5,000 records.");
+  return {...blankState(),settings,records:x.records.map((r,i)=>normalizeRecord(r,settings,i))};
+}
+function persist(){
+  if(!storageAvailable)return;
+  try{if(state.settings.autosave)localStorage.setItem(STORAGE_KEY,JSON.stringify(state));else localStorage.removeItem(STORAGE_KEY);}
+  catch{storageAvailable=false;renderDefaults();status("appStatus","Browser autosave is unavailable. Export JSON to save your work.","bad");}
+}
+function restore(){
+  try{const saved=localStorage.getItem(STORAGE_KEY);if(saved){try{state=normalizeState(JSON.parse(saved));status("appStatus","Restored locally saved DNS plan.","good")}catch(e){status("appStatus","Saved plan could not be restored: "+e.message,"bad");}}}
+  catch{storageAvailable=false;status("appStatus","Browser autosave is unavailable; export JSON to save your plan.","bad");}
+}
+function renderDefaults(){
+  $("clientNameText").textContent=state.settings.clientName||"Not set";
+  $("defaultServerText").textContent=state.settings.defaultServer||"Local computer";
+  $("defaultZoneText").textContent=state.settings.defaultZone||"Not set";
+  $("errorModeText").textContent=state.settings.onError==="stop"?"Stop":"Continue";
+  $("overwriteText").textContent=state.settings.overwriteUnexpectedAddress?"On":"Off";
+  $("autosaveText").textContent=!storageAvailable?"Unavailable":state.settings.autosave?"On":"Off";
+  $("rServer").placeholder=state.settings.defaultServer||"Local computer";
+  $("rZone").placeholder=state.settings.defaultZone||"Set zone or default";
+}
+function elem(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+function makeButton(text,label,handler,disabled=false,cls=""){const b=elem("button",cls,text);b.type="button";b.title=label;b.setAttribute("aria-label",label);b.disabled=disabled;b.addEventListener("click",handler);return b}
+function displaySide(side,type){
+  if(!side)return "—";
+  let s=type==="TXT"?side.value.replace(/\n/g," ⏎ "):side.value;
+  if(type==="MX")s+=(" · preference "+side.priority);
+  if(type==="SRV")s+=(" · port "+side.port+" · p/w "+side.priority+"/"+side.weight);
+  return s;
+}
+function render(){
+  renderDefaults();const body=$("recordsBody");body.replaceChildren();
+  const enabled=state.records.filter(r=>r.enabled).length;
+  $("count").textContent=state.records.length+" record"+(state.records.length===1?"":"s")+" · "+enabled+" enabled";
+  $("recordsTable").hidden=!state.records.length;$("emptyRecords").hidden=!!state.records.length;
+  $("clearBtn").disabled=!state.records.length;$("scriptBtn").disabled=!enabled;
+  state.records.forEach((r,i)=>{
+    const tr=elem("tr",(!r.enabled?"disabled-row ":"")+(editIndex===i?"editing":""));
+    const cell=(text,cls="")=>{const td=elem("td",cls,text);tr.append(td);return td;};
+    cell(String(i+1),"mono");
+    const enable=cell();const check=document.createElement("input");check.type="checkbox";check.checked=r.enabled;check.title="Include record "+(i+1)+" in generated scripts";check.setAttribute("aria-label",check.title);
+    check.addEventListener("change",()=>{r.enabled=check.checked;if(editIndex===i)$("rEnabled").checked=check.checked;changed("Record "+(i+1)+(r.enabled?" enabled.":" disabled."));});enable.append(check);
+    const srv=cell();srv.append(elem("strong","",r.zone||state.settings.defaultZone||"(no zone configured)"),elem("div","muted",r.server||state.settings.defaultServer||"(local server)"));
+    const name=cell(r.name,"mono");if(r.notes){const notes=elem("div","muted",r.notes);name.append(notes);}
+    cell().append(elem("span","type",r.type));cell().append(elem("span","action-pill "+r.action,ACTIONS[r.action]));
+    for(const side of [r.original,r.drProduction,r.drTest]){
+      cell(displaySide(side,r.type),"value-cell mono");
+    }
+    const act=cell(), actions=elem("div","actions");act.append(actions);
+    actions.append(makeButton("↑","Move record "+(i+1)+" up",()=>move(i,-1),i===0),
+      makeButton("↓","Move record "+(i+1)+" down",()=>move(i,1),i===state.records.length-1),
+      makeButton("Edit","Edit record "+(i+1),()=>edit(i)),
+      makeButton("Copy","Duplicate record "+(i+1),()=>duplicate(i)),
+      makeButton("Delete","Delete plan record "+(i+1),()=>remove(i),false,"danger"));
+    body.append(tr);
+  });
+}
+function changed(msg){render();status("appStatus",msg,"good");persist();}
+function move(i,d){
+  const j=i+d;if(j<0||j>=state.records.length)return;
+  [state.records[i],state.records[j]]=[state.records[j],state.records[i]];
+  if(editIndex===i)editIndex=j;else if(editIndex===j)editIndex=i;updateEditTitle();changed("Record moved.");
+}
+function duplicate(i){
+  if(state.records.length>=5000){status("appStatus","Maximum 5,000 records.","bad");return;}
+  const copy=clone(state.records[i]);copy.enabled=false;state.records.splice(i+1,0,copy);if(editIndex>i)editIndex++;
+  updateEditTitle();changed("Duplicated as a disabled record. Edit and enable it when ready.");
+}
+function remove(i){if(!confirm("Remove this record from the plan? This does not change DNS."))return;state.records.splice(i,1);if(editIndex===i)resetForm();else if(editIndex>i)editIndex--;updateEditTitle();changed("Record removed from plan.");}
+function updateEditTitle(){$("formTitle").textContent=editIndex<0?"Add DNS record":"Edit DNS record #"+(editIndex+1);$("saveRecordBtn").textContent=editIndex<0?"Add record":"Save changes";$("cancelEditBtn").hidden=editIndex<0;}
+function field(container,id,label,value,{type="text",placeholder="",textarea=false,max=65535}={}){
+  const wrap=elem("div","field"),lab=elem("label","",label);lab.htmlFor=id;
+  const input=document.createElement(textarea?"textarea":"input");input.id=id;input.value=value??"";input.placeholder=placeholder;input.autocomplete="off";
+  if(!textarea){input.type=type;if(type==="number"){input.min=0;input.max=max;input.step=1;}}
+  if(textarea)input.spellcheck=false;
+  wrap.append(lab,input);container.append(wrap);
+}
+// Imported TTLs stay in state and are never presented as editable form fields.
+const sideTtl={original:null,prod:null,test:null};
+function captureSide(prefix){
+  if(!$(prefix+"Value"))return null;
+  return {value:$(prefix+"Value").value,ttl:sideTtl[prefix],priority:$(prefix+"Priority")?.value,weight:$(prefix+"Weight")?.value,port:$(prefix+"Port")?.value};
+}
+function buildSide(prefix,type,values){
+  const box=$(prefix+"Fields");box.replaceChildren();
+  const val=values||{};sideTtl[prefix]=val.ttl??null;
+  const label={A:"IPv4 address",AAAA:"IPv6 address",CNAME:"Canonical hostname",PTR:"Target hostname",MX:"Mail exchange",TXT:"TXT text (one segment per line)",SRV:"Target hostname"}[type];
+  const place={A:"192.168.10.10",AAAA:"2001:db8::10",CNAME:"target.example.local.",PTR:"host.example.local.",MX:"mail.example.local.",TXT:"v=spf1 -all",SRV:"service.example.local."}[type];
+  field(box,prefix+"Value",label,val.value,{placeholder:place,textarea:type==="TXT"});
+  const grid=elem("div","side-grid");grid.style.marginTop="10px";if(type==="MX"||type==="SRV")box.append(grid);
+  if(type==="MX"||type==="SRV")field(grid,prefix+"Priority",type==="MX"?"Preference":"Priority",val.priority??(type==="MX"?10:0),{type:"number"});
+  if(type==="SRV"){field(grid,prefix+"Weight","Weight",val.weight??0,{type:"number"});field(grid,prefix+"Port","Port",val.port??"",{type:"number"});}
+}
+const operationHelp={
+ update:"Update an existing record to the selected environment. Known alternate values are matched first; the overwrite setting permits replacing a single unexpected A or AAAA record.",
+ add:"Add only the selected environment's value if it is absent. Other records are untouched.",
+ upsert:"Add a missing record or update it to the selected environment. The overwrite setting permits replacing a single unexpected A or AAAA record.",
+ delete:"Delete only the exact value selected by the script mode. Blank values never delete records."
+};
+function renderSides(original,prod,test){
+  const type=$("rType").value,action=$("rAction").value;
+  buildSide("original",type,original);
+  buildSide("prod",type,prod);
+  buildSide("test",type,test);
+  $("originalHeading").textContent=["A","AAAA"].includes(type)?"Original IP":"Original value";
+  $("operationHelp").textContent=operationHelp[action]+" Leave an environment blank to skip it.";
+  $("ptrLabel").hidden=!["A","AAAA"].includes(type);if($("ptrLabel").hidden)$("rPtr").checked=false;
+}
+let lastType="A";
+function resetForm(){
+  editIndex=-1;$("recordForm").reset();$("rAction").value="upsert";$("rType").value="A";$("rEnabled").checked=true;$("rPtr").checked=true;
+  lastType="A";renderSides(null,null,null);updateEditTitle();status("formStatus","");
+}
+function edit(i){
+  const r=state.records[i];editIndex=i;
+  $("rServer").value=r.server;$("rZone").value=r.zone;$("rName").value=r.name;$("rType").value=r.type;$("rAction").value=r.action;$("rNotes").value=r.notes;$("rEnabled").checked=r.enabled;$("rPtr").checked=r.createPtr;
+  lastType=r.type;renderSides(r.original,r.drProduction,r.drTest);updateEditTitle();status("formStatus","");render();$("editor").scrollIntoView({behavior:"smooth",block:"start"});$("rName").focus({preventScroll:true});
+}
+function readSide(prefix,type,label){
+  const x=captureSide(prefix);if(!x||(type==="TXT"?x.value==="":x.value.trim()===""))return null;
+  const result={value:x.value,ttl:ttl(x.ttl??null,label+" TTL")};
+  for(const key of ["priority","weight","port"]){if(x[key]!==undefined){if(x[key]==="")fail(label+" "+key+" is required when a value is set.");result[key]=optionalInt(x[key],label+" "+key,65535);}}
+  return result;
+}
+$("rType").addEventListener("change",()=>{if($("rType").value!==lastType){lastType=$("rType").value;$("rPtr").checked=["A","AAAA"].includes(lastType);renderSides(null,null,null);}});
+$("rAction").addEventListener("change",()=>{$("operationHelp").textContent=operationHelp[$("rAction").value]+" Leave an environment blank to skip it.";});
+$("recordForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  try{
+    if(editIndex<0&&state.records.length>=5000)fail("Maximum 5,000 records.");
+    const action=$("rAction").value,type=$("rType").value;
+    const raw={server:$("rServer").value,zone:$("rZone").value,name:$("rName").value,type,action,original:readSide("original",type,"Original IP"),drProduction:readSide("prod",type,"DR Production"),drTest:readSide("test",type,"DR Test"),enabled:$("rEnabled").checked,createPtr:$("rPtr").checked,notes:$("rNotes").value};
+    const r=normalizeRecord(raw,state.settings,editIndex<0?state.records.length:editIndex);
+    const msg=editIndex<0?"DNS record added.":"DNS record updated.";
+    if(editIndex<0)state.records.push(r);else state.records[editIndex]=r;
+    resetForm();changed(msg);status("formStatus",msg,"good");
+  }catch(err){status("formStatus",err.message,"bad");}
+});
+$("newBtn").onclick=()=>{resetForm();render();$("editor").scrollIntoView({behavior:"smooth",block:"start"});$("rName").focus({preventScroll:true});};
+$("resetFormBtn").onclick=$("cancelEditBtn").onclick=()=>{resetForm();render();};
+$("clearBtn").onclick=()=>{if(confirm("Remove every record from the plan? DNS will not be changed.")){state.records=[];resetForm();changed("All plan records cleared.");}};
+$("sampleBtn").onclick=()=>{
+  if(state.records.length&&!confirm("Replace your current records with three sample records?"))return;
+  const template=[
+    {name:"app01",type:"A",original:{value:"192.168.10.10",ttl:null},drProduction:{value:"192.168.20.10",ttl:null},drTest:{value:"192.168.30.10",ttl:null}},
+    {name:"sql01",type:"A",original:{value:"192.168.10.20",ttl:null},drProduction:{value:"192.168.20.20",ttl:null},drTest:null},
+    {name:"portal",type:"CNAME",original:{value:"app01.example.local.",ttl:null},drProduction:{value:"app02.example.local.",ttl:null},drTest:{value:"app03.example.local.",ttl:null}}];
+  // Example targets are deliberately explicit, disabled, and never exported until enabled.
+  state.records=template.map((r,i)=>normalizeRecord({server:"dns.example.local",zone:"example.local",action:"upsert",enabled:false,createPtr:["A","AAAA"].includes(r.type),notes:"Example only — edit before enabling.",...r},state.settings,i));
+  resetForm();changed("Loaded three disabled example records.");
+};
+function openSettings(){
+  const s=state.settings;$("sClient").value=s.clientName;$("sServer").value=s.defaultServer;$("sZone").value=s.defaultZone;$("sError").value=s.onError;$("sOverwrite").checked=s.overwriteUnexpectedAddress;$("sCleanupPtr").checked=s.cleanupOldPtr;$("sAutosave").checked=s.autosave;
+  status("settingsStatus","");$("settingsDialog").showModal();
+}
+$("settingsBtn").onclick=$("editDefaultsBtn").onclick=openSettings;
+$("closeSettings").onclick=$("settingsCancel").onclick=()=>$("settingsDialog").close();
+$("settingsForm").onsubmit=e=>{
+  e.preventDefault();try{
+    const next=normalizeSettings({clientName:$("sClient").value,defaultServer:$("sServer").value,defaultZone:$("sZone").value,defaultTtl:state.settings.defaultTtl,onError:$("sError").value,overwriteUnexpectedAddress:$("sOverwrite").checked,cleanupOldPtr:$("sCleanupPtr").checked,autosave:$("sAutosave").checked});
+    const records=state.records.map((r,i)=>normalizeRecord(r,next,i));state.settings=next;state.records=records;$("settingsDialog").close();changed("Settings saved.");
+  }catch(err){status("settingsStatus",err.message,"bad");}
+};
+
+const SCRIPT_MODES={
+  "set-dr-production":{target:"drProduction",label:"DR Production",validation:false},
+  "set-dr-test":{target:"drTest",label:"DR Test",validation:false},
+  "set-original":{target:"original",label:"Original IP",validation:false},
+  "validate-dr-production":{target:"drProduction",label:"DR Production",validation:true},
+  "validate-dr-test":{target:"drTest",label:"DR Test",validation:true},
+  "validate-original":{target:"original",label:"Original IP",validation:true}
+};
+function generateScript(mode,onError){
+  const config=Object.hasOwn(SCRIPT_MODES,mode)?SCRIPT_MODES[mode]:null;if(!config||!["stop","continue"].includes(onError))fail("Invalid script mode or error setting.");
+  const records=state.records.map((r,i)=>({...r,order:i+1})).filter(r=>r.enabled);
+  if(!records.length)fail("Enable at least one record.");
+  const plan={mode,targetEnvironment:config.target,targetLabel:config.label,onError,validation:config.validation,clientName:state.settings.clientName,cleanupOldPtr:state.settings.cleanupOldPtr,defaultTtl:state.settings.defaultTtl,records:records.map(r=>({
+    order:r.order,server:r.server||state.settings.defaultServer,zone:r.zone||state.settings.defaultZone,name:r.name,type:r.type,action:r.action,
+    original:r.original,drProduction:r.drProduction,drTest:r.drTest,createPtr:r.createPtr,notes:r.notes
+  }))};
+  // Keep the plan human-readable but escape non-ASCII characters for Windows PowerShell 5.1.
+  // JSON is embedded as inert data in a single-quoted here-string, never executed as code.
+  const json=JSON.stringify(plan,null,2).replace(/[^\x00-\x7f]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
+  return [
+    "# JS-DR-DNS-Scripting V "+VERSION,
+    "# Script-BY: "+AUTHOR,
+    "# git: "+GIT,
+    "# Client Name: "+JSON.stringify(state.settings.clientName).replace(/[^\x20-\x7e]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0")),
+    "# Generated: "+new Date().toISOString(),
+    "# Save as a .ps1 file; run in Windows PowerShell 5.1 with the DnsServer module.",
+    "# Default: dry run (live DNS reads, no writes). Use -Apply to allow writes.",
+    "# Validation modes are always read-only, even when -Apply is supplied.",
+    "# Environment: "+config.label+"; Original IP is the configured original-site value, not captured live DNS.",
+    "# Blank selected values are skipped before any DNS query, including Delete rows.",
+    "# Review the plan and confirm every DNS server and zone before applying.",
+    "# No DNS zone creation, ACL changes, or client cache flushes are performed.",
+    "# Automatic PTR management runs separately after forward DNS succeeds, including skipped matching records.",
+    "# A single incorrect PTR is updated. Multiple ambiguous PTRs and missing reverse zones produce warnings.",
+    "# PTR failures never stop processing; reverse zones are never created automatically.",
+    "# Multiple changes are not transactional; review errors and partial results.",
+    "",
+    "#Requires -Version 5.1",
+    "[CmdletBinding()]",
+    "param([switch]$Apply)",
+    "",
+    "# ========== EDITABLE SETTINGS ==========",
+    "# Replace one unexpected existing A/AAAA address on Update or Add/Update only.",
+    "# Set to $false to require that the present address match a configured environment.",
+    "$OverwriteUnexpectedAddress = $"+(state.settings.overwriteUnexpectedAddress?"true":"false"),
+    "# =======================================",
+    "",
+    "$ErrorActionPreference = 'Stop'",
+    "Import-Module DnsServer -ErrorAction Stop",
+    "",
+    "$Plan = @'",
+    json,
+    "'@ | ConvertFrom-Json",
+    "",
+    PS_BODY
+  ].join("\r\n").replace(/\r?\n/g,"\r\n");
+}
+const PS_BODY=String.raw`
+$WriteEnabled = [bool]$Apply -and -not $Plan.validation
+if ($Plan.clientName) { Write-Host ('CLIENT: ' + $Plan.clientName) }
+Write-Host ('TARGET: ' + $Plan.targetLabel)
+Write-Host ('Overwrite unexpected address: ' + $OverwriteUnexpectedAddress)
+if ($Plan.validation) { Write-Host 'MODE: VALIDATE (read-only)' -ForegroundColor Cyan }
+elseif ($WriteEnabled) { Write-Host 'MODE: APPLY (live DNS changes)' -ForegroundColor Yellow }
+else { Write-Host 'MODE: DRY RUN (no changes)' -ForegroundColor Cyan }
+
+# Resolve each row once to the chosen environment. A blank selected value is
+# represented by null; it is not a delete request or an empty DNS record.
+function New-WorkItem($source) {
+    $target = switch ($Plan.targetEnvironment) {
+        'original' { $source.original }
+        'drProduction' { $source.drProduction }
+        'drTest' { $source.drTest }
+        default { throw 'Unknown target environment.' }
+    }
+    $oldValue = $null
+    $newValue = $target
+    if ($source.action -eq 'delete') {
+        $oldValue = $target
+        $newValue = $null
+    }
+    return @{
+        order = $source.order; server = $source.server; zone = $source.zone
+        name = $source.name; type = $source.type; action = $source.action
+        target = $target; expected = $oldValue; desired = $newValue
+        configuredValues = @($source.original, $source.drProduction, $source.drTest)
+        createPtr = $source.createPtr; notes = $source.notes
+        conflict = ''; unexpectedOverwrite = $false
+    }
+}
+
+function Get-ServerArgs($item) {
+    $p = @{ ErrorAction = 'Stop' }
+    if (-not [string]::IsNullOrWhiteSpace($item.server)) {
+        $p.ComputerName = [string]$item.server
+    }
+    return $p
+}
+
+function Get-NodeRecords($item) {
+    $p = Get-ServerArgs $item
+    $p.ZoneName = $item.zone
+    $p.Name = $item.name
+    $p.Node = $true
+    try {
+        Get-DnsServerResourceRecord @p
+    }
+    catch {
+        # Only the documented "record/name does not exist" errors mean absence.
+        # Permission, connectivity, missing zone and other failures are fatal.
+        if ($_.FullyQualifiedErrorId -match '^(?:WIN32[ :]+)?(?:9701|9714)(?:,|$)') { return }
+        throw
+    }
+}
+
+function Test-RecordData($record, $side, [string]$type) {
+    if ($null -eq $side) { return $false }
+    $d = $record.RecordData
+    switch ($type) {
+        'A' {
+            return ([ipaddress]::Parse([string]$d.IPv4Address)).Equals([ipaddress]::Parse([string]$side.value))
+        }
+        'AAAA' {
+            return ([ipaddress]::Parse([string]$d.IPv6Address)).Equals([ipaddress]::Parse([string]$side.value))
+        }
+        'CNAME' { return ([string]$d.HostNameAlias).TrimEnd('.') -ieq ([string]$side.value).TrimEnd('.') }
+        'PTR' { return ([string]$d.PtrDomainName).TrimEnd('.') -ieq ([string]$side.value).TrimEnd('.') }
+        'MX' {
+            return (([string]$d.MailExchange).TrimEnd('.') -ieq ([string]$side.value).TrimEnd('.') -and
+                [int]$d.Preference -eq [int]$side.priority)
+        }
+        'SRV' {
+            return (([string]$d.DomainName).TrimEnd('.') -ieq ([string]$side.value).TrimEnd('.') -and
+                [int]$d.Priority -eq [int]$side.priority -and [int]$d.Weight -eq [int]$side.weight -and
+                [int]$d.Port -eq [int]$side.port)
+        }
+        'TXT' {
+            $actual = (@($d.DescriptiveText) -join [char]10) -replace [string][char]13, ''
+            return [string]::Equals($actual, [string]$side.value, [StringComparison]::Ordinal)
+        }
+        default { throw "Unsupported record type: $type" }
+    }
+}
+
+function Test-Ttl($record, $side) {
+    return ($null -eq $side.ttl -or $record.TimeToLive.TotalSeconds -eq [double]$side.ttl)
+}
+
+function Get-Matches($item, $side, $records) {
+    if ($null -eq $side) { return }
+    foreach ($rr in $records) {
+        if (Test-RecordData $rr $side $item.type) { $rr }
+    }
+}
+
+function Get-State($item) {
+    $node = @(Get-NodeRecords $item)
+    foreach ($rr in $node) {
+        $owner = ([string]$rr.HostName).TrimEnd('.')
+        $expectedName = [string]$item.name
+        $fqdn = if ($expectedName -eq '@') { [string]$item.zone } else { $expectedName + '.' + $item.zone }
+        if ($owner -ine $expectedName -and $owner -ine $fqdn -and -not ($expectedName -eq '@' -and $owner -eq '')) {
+            throw 'DNS server returned an unexpected owner name; refusing to modify this node.'
+        }
+    }
+    $sameType = @($node | Where-Object { [string]$_.RecordType -ieq [string]$item.type })
+    $old = @(Get-Matches $item $item.expected $sameType)
+    $new = @(Get-Matches $item $item.desired $sameType)
+    if ($old.Count -gt 1 -or $new.Count -gt 1) {
+        throw 'Ambiguous duplicate record data; refusing to choose a record.'
+    }
+    $sameValue = $false
+    if ($old.Count -eq 1 -and $null -ne $item.desired) {
+        $sameValue = Test-RecordData $old[0] $item.desired $item.type
+    }
+    return @{ Node = $node; SameType = $sameType; Old = $old; New = $new; SameValue = $sameValue }
+}
+
+# Select a single existing record to edit. A configured alternate has priority
+# over the override setting. The override never selects among multiple records.
+function Resolve-ForwardMatch($item, $current) {
+    if ($item.action -notin @('update','upsert') -or $null -eq $item.desired) { return }
+    $knownMatches = @()
+    foreach ($rr in $current.SameType) {
+        if (Test-RecordData $rr $item.desired $item.type) { continue }
+        foreach ($side in $item.configuredValues) {
+            if ($null -ne $side -and (Test-RecordData $rr $side $item.type)) {
+                $knownMatches += @{ Record = $rr; Side = $side }
+                break
+            }
+        }
+    }
+    if ($knownMatches.Count -gt 1 -or ($knownMatches.Count -eq 1 -and $current.New.Count -gt 0)) {
+        $item.conflict = 'Multiple configured environment values coexist; manual review required.'
+        return
+    }
+    if ($knownMatches.Count -eq 1) {
+        $item.expected = $knownMatches[0].Side
+        $current.Old = @($knownMatches[0].Record)
+        $current.SameValue = $false
+        return
+    }
+    if ($current.New.Count -eq 1 -or $current.SameType.Count -eq 0) { return }
+    # Validation is always read-only; unexpected-value permission is irrelevant.
+    if ($Plan.validation) { return }
+    if ($OverwriteUnexpectedAddress -and $item.type -in @('A','AAAA') -and $current.SameType.Count -eq 1) {
+        $old = $current.SameType[0]
+        $address = if ($item.type -eq 'A') { [string]$old.RecordData.IPv4Address } else { [string]$old.RecordData.IPv6Address }
+        # The exact current address, not a broad name match, is used for Set and read-back.
+        [void][ipaddress]::Parse($address)
+        $item.expected = @{ value = $address; ttl = $null }
+        $current.Old = @($old)
+        $current.SameValue = $false
+        $item.unexpectedOverwrite = $true
+        return
+    }
+    $item.conflict = 'No configured alternate matches the existing DNS record; overwrite is disabled, unsupported, or ambiguous.'
+}
+
+function Test-DesiredState($item, $current) {
+    if ($item.conflict) { return $false }
+    if ($null -eq $item.desired) { return ($current.Old.Count -eq 0) }
+    if ($current.New.Count -ne 1) { return $false }
+    if ($current.Old.Count -gt 0 -and -not $current.SameValue) { return $false }
+    return (Test-Ttl $current.New[0] $item.desired)
+}
+
+function Add-PlannedRecord($item) {
+    $p = Get-ServerArgs $item
+    $p.ZoneName = $item.zone
+    $p.Name = $item.name
+    $p.Confirm = $false
+    $side = $item.desired
+    $newTtl = $side.ttl
+    if ($null -eq $newTtl) { $newTtl = $Plan.defaultTtl }
+    if ($null -ne $newTtl) { $p.TimeToLive = [timespan]::FromSeconds([double]$newTtl) }
+    switch ($item.type) {
+        'A' { Add-DnsServerResourceRecordA @p -IPv4Address ([ipaddress]$side.value) | Out-Null }
+        'AAAA' { Add-DnsServerResourceRecordAAAA @p -IPv6Address ([ipaddress]$side.value) | Out-Null }
+        'CNAME' { Add-DnsServerResourceRecord @p -CName -HostNameAlias $side.value | Out-Null }
+        'PTR' { Add-DnsServerResourceRecord @p -Ptr -PtrDomainName $side.value | Out-Null }
+        'MX' { Add-DnsServerResourceRecord @p -MX -MailExchange $side.value -Preference ([uint16]$side.priority) | Out-Null }
+        'TXT' { Add-DnsServerResourceRecord @p -Txt -DescriptiveText ((([string]$side.value).Split([char]10)) -join [Environment]::NewLine) | Out-Null }
+        'SRV' {
+            Add-DnsServerResourceRecord @p -Srv -DomainName $side.value -Priority ([uint16]$side.priority) -Weight ([uint16]$side.weight) -Port ([uint16]$side.port) | Out-Null
+        }
+        default { throw "Unsupported record type: $($item.type)" }
+    }
+}
+
+function Set-PlannedRecord($item, $oldRecord) {
+    $p = Get-ServerArgs $item
+    $p.ZoneName = $item.zone
+    $p.Confirm = $false
+    $side = $item.desired
+    $newRecord = [Microsoft.Management.Infrastructure.CimInstance]::new($oldRecord)
+    if (-not (Test-RecordData $oldRecord $side $item.type)) {
+        # Clone nested record data independently; preserve the old object for Set.
+        $data = [Microsoft.Management.Infrastructure.CimInstance]::new($oldRecord.RecordData)
+        switch ($item.type) {
+            'A' { $data.IPv4Address = [ipaddress]$side.value }
+            'AAAA' { $data.IPv6Address = [ipaddress]$side.value }
+            'CNAME' { $data.HostNameAlias = [string]$side.value }
+            'PTR' { $data.PtrDomainName = [string]$side.value }
+            'MX' { $data.MailExchange = [string]$side.value; $data.Preference = [uint16]$side.priority }
+            'TXT' { $data.DescriptiveText = (([string]$side.value).Split([char]10)) -join [Environment]::NewLine }
+            'SRV' {
+                $data.DomainName = [string]$side.value
+                $data.Priority = [uint16]$side.priority
+                $data.Weight = [uint16]$side.weight
+                $data.Port = [uint16]$side.port
+            }
+        }
+        $newRecord.RecordData = $data
+        # Refuse the update if cloning unexpectedly altered the original.
+        if ($null -ne $item.expected -and -not (Test-RecordData $oldRecord $item.expected $item.type)) {
+            throw 'Original record clone verification failed; no update sent.'
+        }
+    }
+    if ($null -ne $side.ttl) { $newRecord.TimeToLive = [timespan]::FromSeconds([double]$side.ttl) }
+    Set-DnsServerResourceRecord @p -OldInputObject $oldRecord -NewInputObject $newRecord | Out-Null
+}
+
+function Remove-PlannedRecord($item, $oldRecord) {
+    $p = Get-ServerArgs $item
+    $p.ZoneName = $item.zone
+    # InputObject is the exact matched record, not a name/type wildcard.
+    Remove-DnsServerResourceRecord @p -InputObject $oldRecord -Confirm:$false | Out-Null
+}
+
+function Assert-CanAdd($item, $current) {
+    if ($item.type -eq 'CNAME' -and $current.Node.Count -gt 0) {
+        throw 'CNAME conflicts with existing records at this node.'
+    }
+    if (@($current.Node | Where-Object { [string]$_.RecordType -ieq 'CNAME' }).Count -gt 0) {
+        throw 'An existing CNAME conflicts with this new record.'
+    }
+}
+
+function Get-Change($item, $current) {
+    if ($item.conflict) { return 'Conflict' }
+    if (Test-DesiredState $item $current) { return 'Skip' }
+    if ($item.action -eq 'delete') {
+        if ($current.Old.Count -eq 1) { return 'Delete' }
+        return 'Skip'
+    }
+    if ($current.Old.Count -gt 0 -and $current.New.Count -gt 0 -and -not $current.SameValue) {
+        throw 'Both a known alternate and the selected environment value exist; manual review required.'
+    }
+    if ($current.New.Count -eq 1) {
+        if ($item.action -eq 'add') {
+            throw 'Selected record already exists but its TTL differs; use Update to change it.'
+        }
+        return 'UpdateDesiredTtl'
+    }
+    if ($item.action -eq 'add') {
+        Assert-CanAdd $item $current
+        return 'Add'
+    }
+    if ($current.Old.Count -eq 1) { return 'Update' }
+    if ($item.action -eq 'upsert' -and $current.SameType.Count -eq 0) {
+        Assert-CanAdd $item $current
+        return 'Add'
+    }
+    if ($item.action -eq 'upsert') { return 'Conflict' }
+    throw 'No existing record to update; use Add or update if creation is intended.'
+}
+
+
+# Find the authoritative reverse owner name and the longest matching reverse zone.
+# Standard IPv4 octet and IPv6 nibble zones are supported. A delegated/CNAME-based
+# classless reverse location is not followed automatically.
+function Get-ReverseOwner([string]$address) {
+    $ip = [ipaddress]::Parse($address)
+    $bytes = $ip.GetAddressBytes()
+    if ($ip.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) {
+        [array]::Reverse($bytes)
+        return (($bytes -join '.') + '.in-addr.arpa')
+    }
+    if ($ip.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6) {
+        $hex = ($bytes | ForEach-Object { $_.ToString('x2') }) -join ''
+        $nibbles = $hex.ToCharArray()
+        [array]::Reverse($nibbles)
+        return (($nibbles -join '.') + '.ip6.arpa')
+    }
+    throw "Unsupported IP address family: $address"
+}
+
+function New-ReverseItem($forwardItem, [string]$address, [string]$target) {
+    $owner = Get-ReverseOwner $address
+    $serverArgs = Get-ServerArgs $forwardItem
+    $zones = @(Get-DnsServerZone @serverArgs)
+    # Choose the actual most-specific zone before checking writability.
+    $match = $zones | Where-Object {
+        $zoneName = ([string]$_.ZoneName).TrimEnd('.').ToLowerInvariant()
+        $isReverse = $zoneName -match '(^|\.)(in-addr|ip6)\.arpa$'
+        $isReverse -and ($owner -ieq $zoneName -or $owner.EndsWith('.' + $zoneName, [StringComparison]::OrdinalIgnoreCase))
+    } | Sort-Object { ([string]$_.ZoneName).TrimEnd('.').Length } -Descending | Select-Object -First 1
+    if ($null -eq $match) { throw "No matching reverse lookup zone for $address; no zone created." }
+    if (-not $Plan.validation -and ($match.IsReadOnly -or [string]$match.ZoneType -ne 'Primary')) {
+        throw "Reverse zone $($match.ZoneName) is not a writable primary zone."
+    }
+    $zoneName = ([string]$match.ZoneName).TrimEnd('.')
+    $name = if ($owner -ieq $zoneName) { '@' } else { $owner.Substring(0, $owner.Length - $zoneName.Length - 1) }
+    return @{
+        order = $forwardItem.order
+        server = $forwardItem.server
+        zone = $zoneName
+        name = $name
+        type = 'PTR'
+        action = 'upsert'
+        expected = $null
+        desired = @{ value = $target; ttl = $null }
+        createPtr = $false
+    }
+}
+
+function Sync-TargetPtr($forwardItem) {
+    if ([string]$forwardItem.name -match '(^|\.)\*($|\.)') {
+        throw 'Wildcard forward records cannot produce a specific PTR hostname.'
+    }
+    $address = [string]$forwardItem.desired.value
+    $target = if ($forwardItem.name -eq '@') {
+        ([string]$forwardItem.zone).TrimEnd('.') + '.'
+    } else {
+        ([string]$forwardItem.name).TrimEnd('.') + '.' + ([string]$forwardItem.zone).TrimEnd('.') + '.'
+    }
+    $ptr = New-ReverseItem $forwardItem $address $target
+    $current = Get-State $ptr
+    if ($current.SameType.Count -gt 1) {
+        throw "Multiple PTR records exist for $address; refusing to choose or delete ambiguous values."
+    }
+    if ($current.New.Count -eq 1) { return "PTR for $address already points to $target" }
+    if ($Plan.validation) {
+        throw "PTR for $address is absent or does not point to $target"
+    }
+    if ($current.SameType.Count -eq 1) {
+        $old = $current.SameType[0]
+        $ptr.expected = @{ value = [string]$old.RecordData.PtrDomainName; ttl = $null }
+        $description = "Update PTR $address from $($ptr.expected.value) to $target"
+        if ($WriteEnabled) { Set-PlannedRecord $ptr $old }
+    } else {
+        Assert-CanAdd $ptr $current
+        $description = "Add PTR $address -> $target"
+        if ($WriteEnabled) { Add-PlannedRecord $ptr }
+    }
+    if ($WriteEnabled) {
+        $after = Get-State $ptr
+        if ($after.SameType.Count -ne 1 -or -not (Test-DesiredState $ptr $after)) {
+            throw "Post-change PTR verification failed for $address. Review the reverse record manually."
+        }
+        return $description
+    }
+    return "Would $description"
+}
+
+function Remove-OldMatchingPtr($forwardItem) {
+    if ($null -eq $forwardItem.expected -or $null -eq $forwardItem.desired) { return '' }
+    $beforeIP = [ipaddress]::Parse([string]$forwardItem.expected.value)
+    $afterIP = [ipaddress]::Parse([string]$forwardItem.desired.value)
+    if ($beforeIP.Equals($afterIP)) { return '' }
+    $target = if ($forwardItem.name -eq '@') {
+        ([string]$forwardItem.zone).TrimEnd('.') + '.'
+    } else {
+        ([string]$forwardItem.name).TrimEnd('.') + '.' + ([string]$forwardItem.zone).TrimEnd('.') + '.'
+    }
+    $ptr = New-ReverseItem $forwardItem ([string]$forwardItem.expected.value) $target
+    $current = Get-State $ptr
+    if ($current.New.Count -eq 0) { return "No matching old PTR to remove for $beforeIP" }
+    # Never remove other hostnames, and never do cleanup if the new PTR failed.
+    if ($current.New.Count -ne 1) { throw "Old PTR for $beforeIP is ambiguous." }
+    $ptr.expected = $ptr.desired
+    $ptr.desired = $null
+    $ptr.action = 'delete'
+    if ($WriteEnabled) {
+        Remove-PlannedRecord $ptr $current.New[0]
+        $after = Get-State $ptr
+        if (-not (Test-DesiredState $ptr $after)) { throw "Old PTR cleanup verification failed for $beforeIP." }
+        return "Removed old matching PTR for $beforeIP"
+    }
+    return "Would remove old matching PTR for $beforeIP"
+}
+
+# Confirm that every referenced zone is accessible before any writes.
+# With Continue mode, inaccessible zones are recorded and their rows fail safely.
+$workItems = @($Plan.records | ForEach-Object { New-WorkItem $_ })
+$zoneChecks = @{}
+foreach ($item in $workItems) {
+    if ($null -eq $item.target -or [string]::IsNullOrWhiteSpace($item.zone)) { continue }
+    $key = [string]$item.server + '|' + [string]$item.zone
+    if ($zoneChecks.ContainsKey($key)) { continue }
+    try {
+        $p = Get-ServerArgs $item
+        $zone = Get-DnsServerZone @p -Name $item.zone
+        if ($null -eq $zone) { throw 'Zone not found.' }
+        if (-not $Plan.validation -and ($zone.IsReadOnly -or [string]$zone.ZoneType -ne 'Primary')) {
+            throw 'Zone is not a writable primary zone.'
+        }
+        $zoneChecks[$key] = @{ OK = $true; Message = '' }
+    }
+    catch {
+        $zoneChecks[$key] = @{ OK = $false; Message = $_.Exception.Message }
+        Write-Warning ("Zone preflight failed: {0}: {1}" -f $key, $_.Exception.Message)
+    }
+}
+if ($Plan.onError -eq 'stop' -and @($workItems | Where-Object {
+    $zoneKey = [string]$_.server + '|' + [string]$_.zone
+    $null -ne $_.target -and -not [string]::IsNullOrWhiteSpace($_.zone) -and
+        $_.type -ne 'PTR' -and -not $zoneChecks[$zoneKey].OK
+}).Count -gt 0) {
+    throw 'Zone preflight failed. No changes were made.'
+}
+
+$results = @()
+foreach ($item in $workItems) {
+    $serverLabel = if ($item.server) { $item.server } else { '(local)' }
+    $label = "#{0} {1} / {2} / {3} ({4})" -f $item.order, $serverLabel, $item.zone, $item.name, $item.type
+    $result = 'FAILED'
+    $detail = ''
+    $ptrResult = ''
+    $ptrDetail = ''
+    if ($null -eq $item.target -or [string]::IsNullOrWhiteSpace($item.zone)) {
+        if ($null -eq $item.target) {
+            $result = if ($item.type -in @('A','AAAA')) { 'SKIPPED - NO IP CONFIGURED' } else { 'SKIPPED - NO VALUE CONFIGURED' }
+            $detail = 'No value configured for ' + $Plan.targetLabel + '. No DNS query or deletion attempted.'
+        } else {
+            $result = 'SKIPPED - NO DNS ZONE'
+            $detail = 'Set a default DNS zone or record zone. No DNS query attempted.'
+        }
+        Write-Host ("[{0}] {1}: {2}" -f $result, $label, $detail) -ForegroundColor Yellow
+        $results += [pscustomobject]@{ Order = $item.order; Server = $serverLabel; Zone = $item.zone; Name = $item.name; Type = $item.type; Result = $result; Detail = $detail; PTR = ''; PTRDetail = '' }
+        continue
+    }
+    try {
+        $key = [string]$item.server + '|' + [string]$item.zone
+        if (-not $zoneChecks[$key].OK) { throw $zoneChecks[$key].Message }
+        $current = Get-State $item
+        Resolve-ForwardMatch $item $current
+        if ($Plan.validation) {
+            if (-not (Test-DesiredState $item $current)) { throw 'Current DNS does not match the selected environment or contains ambiguous configured values.' }
+            $result = 'PASS'
+            $detail = 'Declared state matches.'
+        }
+        else {
+            $change = Get-Change $item $current
+            if ($change -eq 'Skip') {
+                $result = 'SKIPPED'
+                $detail = 'Already matches the selected environment.'
+            }
+            elseif ($change -eq 'Conflict') {
+                $result = if ($item.type -eq 'PTR') { 'PTR WARNING' } else { 'WARNING' }
+                $detail = if ($item.conflict) { $item.conflict } else { 'No configured alternate matches; existing records left unchanged.' }
+            }
+            elseif (-not $WriteEnabled) {
+                $result = 'WOULD CHANGE'
+                $detail = if ($item.unexpectedOverwrite) { 'Update unexpected IP ' + $item.expected.value + ' -> ' + $item.desired.value } else { $change }
+            }
+            else {
+                switch ($change) {
+                    'Add' { Add-PlannedRecord $item }
+                    'Update' { Set-PlannedRecord $item $current.Old[0] }
+                    'UpdateDesiredTtl' { Set-PlannedRecord $item $current.New[0] }
+                    'Delete' { Remove-PlannedRecord $item $current.Old[0] }
+                    default { throw "Unexpected change: $change" }
+                }
+                # Read back and verify the exact desired state after the write.
+                $after = Get-State $item
+                if (-not (Test-DesiredState $item $after)) {
+                    throw 'Post-change verification failed; change may have been partially applied.'
+                }
+                if ($change -eq 'Add' -and $null -eq $item.desired.ttl -and $null -ne $Plan.defaultTtl -and
+                    $after.New[0].TimeToLive.TotalSeconds -ne [double]$Plan.defaultTtl) {
+                    throw 'Post-change verification failed: new-record default TTL differs.'
+                }
+                $result = 'SUCCESS'
+                $detail = if ($item.unexpectedOverwrite) { 'Updated unexpected IP ' + $item.expected.value + ' -> ' + $item.desired.value } else { $change }
+            }
+        }
+        if ($result -in @('WARNING','PTR WARNING')) {
+            Write-Host ("[{0}] {1}: {2}" -f $result, $label, $detail) -ForegroundColor Yellow
+        } else {
+            Write-Host ("[{0}] {1}: {2}" -f $result, $label, $detail) -ForegroundColor Green
+        }
+    }
+    catch {
+        $result = if ($item.type -eq 'PTR') { 'PTR WARNING' } else { 'FAILED' }
+        $detail = $_.Exception.Message
+        $color = if ($item.type -eq 'PTR') { 'Yellow' } else { 'Red' }
+        Write-Host ("[{0}] {1}: {2}" -f $result, $label, $detail) -ForegroundColor $color
+    }
+    # Forward DNS result and PTR result are intentionally independent.
+    # This runs even when the forward value was already present, and in dry runs.
+    if ($item.createPtr -and $item.type -in @('A','AAAA') -and $null -ne $item.desired -and
+        $result -in @('SUCCESS','SKIPPED','PASS','WOULD CHANGE')) {
+        try {
+            $ptrDetail = Sync-TargetPtr $item
+            $ptrResult = if (-not $WriteEnabled -and -not $Plan.validation -and $ptrDetail.StartsWith('Would ')) { 'WOULD CHANGE' } else { 'OK' }
+            if ($Plan.cleanupOldPtr -and -not $Plan.validation) {
+                $cleanup = Remove-OldMatchingPtr $item
+                if ($cleanup) {
+                    $ptrDetail += '; ' + $cleanup
+                    if (-not $WriteEnabled -and $cleanup.StartsWith('Would ')) { $ptrResult = 'WOULD CHANGE' }
+                }
+            }
+            Write-Host ("[PTR {0}] {1}: {2}" -f $ptrResult, $label, $ptrDetail) -ForegroundColor Green
+        }
+        catch {
+            $ptrResult = 'WARNING'
+            $ptrDetail = if ($ptrDetail) { $ptrDetail + '; ' + $_.Exception.Message } else { $_.Exception.Message }
+            Write-Host ("[PTR WARNING] {0}: {1}" -f $label, $ptrDetail) -ForegroundColor Yellow
+        }
+    }
+    $results += [pscustomobject]@{ Order = $item.order; Server = $serverLabel; Zone = $item.zone; Name = $item.name; Type = $item.type; Result = $result; Detail = $detail; PTR = $ptrResult; PTRDetail = $ptrDetail }
+    if ($result -eq 'FAILED' -and $Plan.onError -eq 'stop') { break }
+}
+Write-Host ''
+Write-Host 'EXECUTION SUMMARY' -ForegroundColor Cyan
+$results | Format-Table -AutoSize -Wrap | Out-Host
+$results | Group-Object Result | Select-Object Name, Count | Format-Table -AutoSize | Out-Host
+$ptrWarnings = @($results | Where-Object { $_.Result -eq 'PTR WARNING' -or $_.PTR -eq 'WARNING' }).Count
+$recordWarnings = @($results | Where-Object { $_.Result -eq 'WARNING' }).Count
+if ($ptrWarnings -gt 0) { Write-Warning "$ptrWarnings row(s) had nonfatal PTR warnings. Forward DNS results are shown separately." }
+if ($recordWarnings -gt 0) { Write-Warning "$recordWarnings row(s) were skipped because existing records were unexpected or ambiguous." }
+$remaining = @($Plan.records).Count - $results.Count
+if ($remaining -gt 0) { Write-Warning "$remaining row(s) were not processed." }
+if (-not $WriteEnabled -and -not $Plan.validation) {
+    Write-Host 'Dry run reads current DNS independently for each row; it does not simulate prior planned changes.'
+    Write-Host 'No DNS changes were made. Save this script and run it with -Apply only after review.'
+}
+if (@($results | Where-Object { $_.Result -eq 'FAILED' }).Count -gt 0) {
+    throw 'One or more DNS operations failed. Review the summary; live changes are not automatically rolled back.'
+}
+`;
+
+// RFC 4180-style quoted CSV, including CRLF, BOM and escaped double quotes.
+function parseCSV(text){
+  if(typeof text!=="string"||text.length>15e6)fail("CSV exceeds the 15 MB import limit.");
+  text=text.replace(/^\uFEFF/,"");
+  const rows=[];let row=[],cell="",quoted=false,closed=false,line=1,startLine=1;
+  const endCell=()=>{row.push(cell);cell="";closed=false;};
+  const endRow=()=>{endCell();if(row.some(v=>v.trim()!==""))rows.push({line:startLine,fields:row});row=[];};
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(quoted){
+      if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}
+      else{cell+=ch;if(ch==="\n"||(ch==="\r"&&text[i+1]!=="\n"))line++;}
+      continue;
+    }
+    if(ch==="," ){endCell();continue;}
+    if(ch==="\r"||ch==="\n"){endRow();if(ch==="\r"&&text[i+1]==="\n")i++;line++;startLine=line;continue;}
+    if(closed){if(ch===" "||ch==="\t")continue;fail("CSV line "+line+": unexpected text after closing quote.");}
+    if(ch==='"'){if(cell.trim()!=="")fail("CSV line "+line+": unexpected quote.");cell="";quoted=true;continue;}
+    cell+=ch;
+  }
+  if(quoted)fail("CSV line "+startLine+": unclosed quoted field.");
+  if(row.length||cell!==""||closed)endRow();
+  return rows;
+}
+function csvRecords(text,settings){
+  const rows=parseCSV(text);if(rows.length<2)fail("CSV must contain the header and at least one server row.");
+  const headers=rows.shift().fields.map(v=>v.trim().toLowerCase());
+  const required=["servername","prodip","drip","drtestip"];
+  if(headers.length!==4||!required.every(key=>headers.filter(h=>h===key).length===1))
+    fail("CSV header must contain Servername,ProdIP,DRIP,DRTESTIP (any order).");
+  if(rows.length>5000)fail("Maximum 5,000 CSV records.");
+  const errors=[],records=[];
+  for(const row of rows){
+    try {
+      if(row.fields.length>headers.length)fail("Too many columns.");
+      const get=key=>(row.fields[headers.indexOf(key)]??"").trim();
+      let name=get("servername");if(!name)fail("Servername is required.");
+      const z=settings.defaultZone.toLowerCase(), candidate=name.toLowerCase().replace(/\.$/,"");
+      if(z&&candidate===z)name="@";
+      else if(z&&candidate.endsWith("."+z))name=candidate.slice(0,-z.length-1);
+      else if(name.endsWith("."))fail("Fully qualified server name must use the configured default DNS zone.");
+      const side=key=>{const v=get(key);return v?{value:ipv4(v,key),ttl:null}:null;};
+      records.push(normalizeRecord({enabled:true,server:"",zone:"",name,type:"A",action:"upsert",original:side("prodip"),drProduction:side("drip"),drTest:side("drtestip"),createPtr:true,notes:""},settings,records.length));
+    }catch(e){errors.push("Line "+row.line+": "+e.message);}
+  }
+  if(errors.length)fail(errors.slice(0,20).join("\n")+(errors.length>20?"\n…and "+(errors.length-20)+" more invalid rows.":"")+"\nNo records were imported.");
+  return records;
+}
+function recordKey(r,settings){
+  return [r.server||settings.defaultServer,r.zone||settings.defaultZone,r.name,r.type].join("|").toLowerCase();
+}
+function openText(mode){
+  popupMode=mode;const dialog=$("textDialog"),isCSV=mode==="csv",isImport=mode==="import"||isCSV,isScript=mode==="script";
+  $("dialogTitle").textContent=isCSV?"Import CSV":isImport?"Import JSON":isScript?"Export PowerShell":"Export JSON";
+  $("dialogIntro").textContent=isCSV?"Paste CSV data. All rows are validated before importing. Blank IPs are permitted.":isImport?"Paste a V 1.2 JSON state. The entire plan is validated before anything is replaced.":isScript?"Choose a target environment, edit the script if needed, then copy or download it. Changing the mode regenerates the text.":"Copy or download the complete DNS plan and settings as JSON.";
+  $("scriptOptions").hidden=!isScript;$("scriptNote").hidden=!isScript;$("csvOptions").hidden=!isCSV;
+  $("dialogImport").hidden=!isImport;$("dialogCopy").hidden=isImport;$("dialogDownload").hidden=isImport;
+  $("dialogText").readOnly=!isImport&&!isScript;$("dialogText").value="";$("dialogCopy").disabled=$("dialogDownload").disabled=false;
+  $("dialogText").placeholder=isCSV?"Servername,ProdIP,DRIP,DRTESTIP\nAPP01,10.1.1.10,10.2.1.10,10.3.1.10":"";
+  status("dialogStatus","");
+  if(isScript){$("scriptError").value=state.settings.onError;refreshScript();}
+  else if(!isImport)$("dialogText").value=JSON.stringify(state,null,2);
+  dialog.showModal();$("dialogText").focus();
+}
+function refreshScript(){
+  const mode=$("scriptMode").value,config=SCRIPT_MODES[mode],validation=config?.validation;
+  $("scriptNote").textContent=validation?"Read-only validation of the selected environment. Blank values are skipped. PTR warnings are nonfatal.":"Default dry run. Review output, then run with -Apply. Blank values are skipped. Overwrite unexpected IP: "+(state.settings.overwriteUnexpectedAddress?"ON":"OFF")+" (editable near the top of the script).";
+  try{$("dialogText").value=generateScript(mode,$("scriptError").value);$("dialogCopy").disabled=$("dialogDownload").disabled=false;status("dialogStatus","");}
+  catch(e){$("dialogText").value="";$("dialogCopy").disabled=$("dialogDownload").disabled=true;status("dialogStatus",e.message,"bad");}
+}
+$("importBtn").onclick=()=>openText("import");$("csvBtn").onclick=()=>openText("csv");$("exportBtn").onclick=()=>openText("export");$("scriptBtn").onclick=()=>openText("script");
+$("closeText").onclick=$("dialogCancel").onclick=()=>$("textDialog").close();
+$("scriptMode").onchange=$("scriptError").onchange=refreshScript;
+$("dialogImport").onclick=()=>{
+  try{
+    const input=$("dialogText").value;
+    if(popupMode==="csv"){
+      const records=csvRecords(input,state.settings),replace=$("csvMode").value==="replace";
+      const existing=replace?[]:state.records;
+      if(existing.length+records.length>5000)fail("Import would exceed 5,000 records.");
+      const keys=new Set(existing.map(r=>recordKey(r,state.settings)));let duplicates=0;
+      for(const r of records){const key=recordKey(r,state.settings);if(keys.has(key))duplicates++;keys.add(key);}
+      if(duplicates&&!confirm(duplicates+" CSV row(s) repeat a DNS name/type. Keep the duplicate rows? No records will be silently merged."))return;
+      if(replace&&state.records.length&&!confirm("Replace all existing records with "+records.length+" CSV records? Settings remain unchanged."))return;
+      state.records=[...existing,...records];resetForm();$("textDialog").close();changed("Imported "+records.length+" CSV record(s). Blank IPs were retained.");return;
+    }
+    if(input.length>15e6)fail("JSON exceeds the 15 MB import limit.");
+    const candidate=normalizeState(JSON.parse(input));
+    if(state.records.length&&!confirm("Replace all existing records and settings with the imported JSON state?"))return;
+    state=candidate;resetForm();$("textDialog").close();changed("Imported "+state.records.length+" record(s).");
+  }catch(e){status("dialogStatus","Import failed: "+e.message,"bad");}
+};
+$("dialogCopy").onclick=async()=>{
+  const t=$("dialogText");try{
+    if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(t.value);}
+    else{t.focus();t.select();if(!document.execCommand("copy"))throw new Error("Clipboard unavailable");}
+    status("dialogStatus","Copied to clipboard.","good");
+  }catch{t.focus();t.select();status("dialogStatus","Text selected. Press Ctrl+C (or Cmd+C) to copy it.","bad");}
+};
+$("dialogDownload").onclick=()=>{
+  const script=popupMode==="script",name=script?FORMAT+"-"+$("scriptMode").value+".ps1":FORMAT+".json";
+  const content=(script?"\ufeff":"")+$("dialogText").value;
+  const url=URL.createObjectURL(new Blob([content],{type:script?"text/plain;charset=utf-8":"application/json;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  status("dialogStatus","Download requested: "+name,"good");
+};
+restore();resetForm();render();
+</script>
+</body>
+</html>
