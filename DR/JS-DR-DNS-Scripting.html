@@ -7,7 +7,7 @@
 <meta name="git" content="https://github.com/jselinger/General-Scripts/tree/main/DR">
 <meta name="description" content="Offline Windows DNS change, disaster recovery and PowerShell script generator">
 <meta name="application-name" content="JS-DR-DNS-Scripting">
-<meta name="version" content="1.7">
+<meta name="version" content="1.8">
 <meta name="dns-record-environments" content="Original IP, DR Production, DR Test">
 <meta name="json-schema-version" content="2">
 <title>JS-DR-DNS-Scripting</title>
@@ -27,6 +27,7 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
 @media(max-width:900px){header{padding:16px}nav{margin-left:0;width:100%}main{padding:12px}.form-grid{grid-template-columns:1fr 1fr}.sides{grid-template-columns:1fr}.table-scroll{max-height:none}.defaults{gap:12px}}@media(max-width:520px){.form-grid,.side-grid,.script-options,dialog .setting-form{grid-template-columns:1fr}.form-body{padding:13px}nav button{font-size:12px;padding:7px 9px}.form-bottom .push{margin-left:0}.section-heading{padding:13px}.defaults button{margin-left:0}}
 #rName,#originalValue,#prodValue,#testValue,#sClient,#sServer,#sZone,#rZone{background:#e2efff;border-color:#8db6e9} #rName:focus,#originalValue:focus,#prodValue:focus,#testValue:focus{background:#d6e9ff}
 .server-override{max-width:170px}.server-override input{white-space:nowrap;overflow-x:auto}.value-cell{min-width:105px;max-width:235px}.status{white-space:pre-wrap;overflow-wrap:anywhere}#csvOptions{display:grid;gap:6px}.form-grid{grid-template-columns:minmax(110px,0.6fr) repeat(3,minmax(0,1fr))}@media(max-width:900px){.form-grid{grid-template-columns:1fr 1fr}}@media(max-width:520px){.form-grid{grid-template-columns:1fr}.server-override{max-width:none}}
+nav button.reset-all{color:#ffd6da;border-color:#c77985;background:#503143}nav button.reset-all:hover{background:#693a4c}
 </style>
 </head>
 <body>
@@ -39,6 +40,7 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
     <button id="exportBtn" type="button">Export JSON</button>
     <button id="scriptBtn" type="button" class="primary">Export PowerShell</button>
     <button id="settingsBtn" type="button">Settings</button>
+    <button id="resetAllBtn" type="button" class="danger reset-all" title="Clear all records and restore all settings to defaults">Reset All</button>
   </nav>
 </header>
 <main>
@@ -95,7 +97,7 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
   </section>
   <p id="appStatus" role="status" aria-live="polite" class="status"></p>
 </main>
-<footer><span>JS-DR-DNS-Scripting · V 1.7</span><span>Script-BY: Josh Selinger with AI</span></footer>
+<footer><span>JS-DR-DNS-Scripting · V 1.8</span><span>Script-BY: Josh Selinger with AI</span></footer>
 <dialog id="textDialog" aria-labelledby="dialogTitle">
   <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" id="closeText" aria-label="Close popup">×</button></div>
   <div class="dialog-body">
@@ -144,7 +146,7 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
 
 <script>
 "use strict";
-const VERSION="1.7", AUTHOR="Josh Selinger with AI", GIT="https://github.com/jselinger/General-Scripts/tree/main/DR", FORMAT="JS-DR-DNS-Scripting", SCHEMA=2;
+const VERSION="1.8", AUTHOR="Josh Selinger with AI", GIT="https://github.com/jselinger/General-Scripts/tree/main/DR", FORMAT="JS-DR-DNS-Scripting", SCHEMA=2;
 const STORAGE_KEY="js-dr-dns-scripting.state.v2";
 const TYPES=["A","AAAA","CNAME","PTR","MX","TXT","SRV"];
 const ACTIONS={update:"Update",add:"Add",upsert:"Add or update",delete:"Delete"};
@@ -399,11 +401,32 @@ $("sampleBtn").onclick=()=>{
   state.records=template.map((r,i)=>normalizeRecord({server:"dns.example.local",zone:"example.local",action:"upsert",enabled:false,createPtr:["A","AAAA"].includes(r.type),notes:"Example only — edit before enabling.",...r},state.settings,i));
   resetForm();changed("Loaded three disabled example records.");
 };
-function openSettings(){
+function populateSettingsForm(){
   const s=state.settings;$("sClient").value=s.clientName;$("sServer").value=s.defaultServer;$("sZone").value=s.defaultZone;$("sError").value=s.onError;$("sOverwrite").checked=s.overwriteUnexpectedAddress;$("sConsolidate").checked=s.consolidateMultipleAddresses;$("sSkipDynamic").checked=s.skipDynamicRecords;$("sCreateDynamic").checked=s.createDynamicRecords;$("sAllowUpdateAny").checked=s.allowUpdateAny;$("sCleanupPtr").checked=s.cleanupOldPtr;$("sAutosave").checked=s.autosave;
-  status("settingsStatus","");$("settingsDialog").showModal();
+}
+function openSettings(){
+  populateSettingsForm();status("settingsStatus","");$("settingsDialog").showModal();
 }
 $("settingsBtn").onclick=$("editDefaultsBtn").onclick=openSettings;
+$("resetAllBtn").onclick=()=>{
+  if(!confirm("RESET ALL?\n\nThis clears every DNS plan record, the Client Name, all DNS defaults, all settings and this application's browser-saved state. Settings will return to their factory defaults. Export JSON first if you need a backup.\n\nThis cannot be undone and does not change live DNS or delete files you previously exported."))return;
+  // Invalidate an in-progress JSON file read before discarding all application data.
+  jsonFileRequest++;popupMode="";
+  for(const id of ["textDialog","settingsDialog"]){const dialog=$(id);if(dialog.open)dialog.close();}
+  state=blankState();
+  resetForm();populateSettingsForm();
+  $("dialogText").value="";$("dialogText").placeholder="";$("jsonFileInput").value="";
+  $("dialogTitle").textContent="";$("dialogIntro").textContent="";$("scriptNote").textContent="";$("scriptNote").className="notice";
+  $("scriptMode").value="set-dr-production";$("scriptError").value=state.settings.onError;$("csvMode").value="append";
+  $("dialogImport").disabled=false;
+  status("dialogStatus","");status("settingsStatus","");
+  // Remove only this app's saved plan, not unrelated browser storage.
+  try{localStorage.removeItem(STORAGE_KEY);storageAvailable=true;}
+  catch(e){storageAvailable=false;}
+  render();
+  if(storageAvailable)status("appStatus","Reset complete. All records cleared; factory settings restored.","good");
+  else status("appStatus","All in-memory data reset to defaults, but browser storage could not be cleared. A previously saved plan may return after reopening.","bad");
+};
 $("closeSettings").onclick=$("settingsCancel").onclick=()=>$("settingsDialog").close();
 $("settingsForm").onsubmit=e=>{
   e.preventDefault();try{
