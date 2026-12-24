@@ -7,7 +7,7 @@
 <meta name="git" content="https://github.com/jselinger/General-Scripts/tree/main/DR">
 <meta name="description" content="Offline Windows DNS change, disaster recovery and PowerShell script generator">
 <meta name="application-name" content="JS-DR-DNS-Scripting">
-<meta name="version" content="1.6">
+<meta name="version" content="1.7">
 <meta name="dns-record-environments" content="Original IP, DR Production, DR Test">
 <meta name="json-schema-version" content="2">
 <title>JS-DR-DNS-Scripting</title>
@@ -51,6 +51,7 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
     <div class="setting"><span>Consolidate round-robin IPs</span><strong id="consolidateText">On</strong></div>
     <div class="setting"><span>Skip dynamic records</span><strong id="skipDynamicText">On</strong></div>
     <div class="setting"><span>Create dynamic records</span><strong id="createDynamicText">Off</strong></div>
+    <div class="setting"><span>AllowUpdateAny (test only)</span><strong id="allowUpdateAnyText">Off</strong></div>
     <div class="setting"><span>Autosave</span><strong id="autosaveText">On</strong></div>
     <button type="button" id="editDefaultsBtn">Edit defaults</button>
   </div>
@@ -94,7 +95,7 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
   </section>
   <p id="appStatus" role="status" aria-live="polite" class="status"></p>
 </main>
-<footer><span>JS-DR-DNS-Scripting · V 1.6</span><span>Script-BY: Josh Selinger with AI</span></footer>
+<footer><span>JS-DR-DNS-Scripting · V 1.7</span><span>Script-BY: Josh Selinger with AI</span></footer>
 <dialog id="textDialog" aria-labelledby="dialogTitle">
   <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" id="closeText" aria-label="Close popup">×</button></div>
   <div class="dialog-body">
@@ -128,6 +129,8 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
       <small>Leaves the entire same-name/type record set unchanged if any existing entry is aging-enabled or its aging status is unknown.</small>
       <label class="check"><input id="sCreateDynamic" type="checkbox"> Create new records as dynamic (enable aging)</label>
       <small>Off by default. Uses -AgeRecord for new forward and PTR records only; does not grant dynamic-update permissions or change existing record aging.</small>
+      <label class="check"><input id="sAllowUpdateAny" type="checkbox"> Allow authenticated users to update newly added DNS names (-AllowUpdateAny)</label>
+      <p class="notice error"><strong>WARNING: DR TEST ONLY — NEVER USE IN PRODUCTION.</strong> Any authenticated user may update records for that DNS name, subject to the zone's update policy. Use an isolated test zone. Only Set DR Test honors this setting; production, original IP and validation scripts ignore it. Turning it off does not revoke previously granted permissions.</p>
       <small>Independent of the single-IP overwrite setting. On Update/Add or update, the selected IP is established first, then other addresses of the same name, zone and record type are removed.</small>
       <label class="check"><input id="sCleanupPtr" type="checkbox"> Remove old IP PTR after successful forward and new PTR changes (optional)</label>
       <small>Only a matching old PTR is removed. Missing reverse zones and PTR failures never stop the script.</small>
@@ -141,13 +144,13 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
 
 <script>
 "use strict";
-const VERSION="1.6", AUTHOR="Josh Selinger with AI", GIT="https://github.com/jselinger/General-Scripts/tree/main/DR", FORMAT="JS-DR-DNS-Scripting", SCHEMA=2;
+const VERSION="1.7", AUTHOR="Josh Selinger with AI", GIT="https://github.com/jselinger/General-Scripts/tree/main/DR", FORMAT="JS-DR-DNS-Scripting", SCHEMA=2;
 const STORAGE_KEY="js-dr-dns-scripting.state.v2";
 const TYPES=["A","AAAA","CNAME","PTR","MX","TXT","SRV"];
 const ACTIONS={update:"Update",add:"Add",upsert:"Add or update",delete:"Delete"};
 const $=id=>document.getElementById(id);
 const clone=x=>JSON.parse(JSON.stringify(x));
-const blankSettings=()=>({clientName:"",defaultServer:"",defaultZone:"",defaultTtl:null,onError:"continue",overwriteUnexpectedAddress:true,consolidateMultipleAddresses:true,skipDynamicRecords:true,createDynamicRecords:false,cleanupOldPtr:false,autosave:true});
+const blankSettings=()=>({clientName:"",defaultServer:"",defaultZone:"",defaultTtl:null,onError:"continue",overwriteUnexpectedAddress:true,consolidateMultipleAddresses:true,skipDynamicRecords:true,createDynamicRecords:false,allowUpdateAny:false,cleanupOldPtr:false,autosave:true});
 const blankState=()=>({format:FORMAT,schemaVersion:SCHEMA,appVersion:VERSION,"Script-BY":AUTHOR,git:GIT,settings:blankSettings(),records:[]});
 let state=blankState(), editIndex=-1, popupMode="", storageAvailable=true;
 let jsonFileRequest=0;
@@ -192,7 +195,7 @@ function normalizeSettings(input){
   const s=obj(input,"Settings");
   const zone=str(s.defaultZone,"Default zone",254).trim();
   if(!["stop","continue"].includes(s.onError))fail("Invalid error handling setting.");
-  return {clientName:str(s.clientName??"","Client Name",200).replace(/[\r\n\t]+/g," ").trim(),defaultServer:server(s.defaultServer,"Default server"),defaultZone:zone?dnsName(zone,"Default zone",{allowUnderscore:true}):"",defaultTtl:ttl(s.defaultTtl??null,"Default TTL"),onError:s.onError,overwriteUnexpectedAddress:bool(s.overwriteUnexpectedAddress??true,"Overwrite unexpected IP"),consolidateMultipleAddresses:bool(s.consolidateMultipleAddresses??true,"Consolidate round-robin IPs"),skipDynamicRecords:bool(s.skipDynamicRecords??true,"Skip dynamic records"),createDynamicRecords:bool(s.createDynamicRecords??false,"Create dynamic records"),cleanupOldPtr:bool(s.cleanupOldPtr??false,"Old PTR cleanup"),autosave:bool(s.autosave,"Autosave")};
+  return {clientName:str(s.clientName??"","Client Name",200).replace(/[\r\n\t]+/g," ").trim(),defaultServer:server(s.defaultServer,"Default server"),defaultZone:zone?dnsName(zone,"Default zone",{allowUnderscore:true}):"",defaultTtl:ttl(s.defaultTtl??null,"Default TTL"),onError:s.onError,overwriteUnexpectedAddress:bool(s.overwriteUnexpectedAddress??true,"Overwrite unexpected IP"),consolidateMultipleAddresses:bool(s.consolidateMultipleAddresses??true,"Consolidate round-robin IPs"),skipDynamicRecords:bool(s.skipDynamicRecords??true,"Skip dynamic records"),createDynamicRecords:bool(s.createDynamicRecords??false,"Create dynamic records"),allowUpdateAny:bool(s.allowUpdateAny??false,"AllowUpdateAny"),cleanupOldPtr:bool(s.cleanupOldPtr??false,"Old PTR cleanup"),autosave:bool(s.autosave,"Autosave")};
 }
 function normalizeSide(input,type,label){
   const x=obj(input,label), raw=str(x.value,label+" value",16000), result={value:"",ttl:ttl(x.ttl??null,label+" TTL")};
@@ -260,6 +263,8 @@ function renderDefaults(){
   $("consolidateText").textContent=state.settings.consolidateMultipleAddresses?"On":"Off";
   $("skipDynamicText").textContent=state.settings.skipDynamicRecords?"On":"Off";
   $("createDynamicText").textContent=state.settings.createDynamicRecords?"On":"Off";
+  $("allowUpdateAnyText").textContent=state.settings.allowUpdateAny?"On (DR Test only)":"Off";
+  $("allowUpdateAnyText").style.color=state.settings.allowUpdateAny?"var(--red)":"";
   $("autosaveText").textContent=!storageAvailable?"Unavailable":state.settings.autosave?"On":"Off";
   $("rServer").placeholder=state.settings.defaultServer||"Local computer";
   $("rZone").placeholder=state.settings.defaultZone||"Set zone or default";
@@ -395,14 +400,14 @@ $("sampleBtn").onclick=()=>{
   resetForm();changed("Loaded three disabled example records.");
 };
 function openSettings(){
-  const s=state.settings;$("sClient").value=s.clientName;$("sServer").value=s.defaultServer;$("sZone").value=s.defaultZone;$("sError").value=s.onError;$("sOverwrite").checked=s.overwriteUnexpectedAddress;$("sConsolidate").checked=s.consolidateMultipleAddresses;$("sSkipDynamic").checked=s.skipDynamicRecords;$("sCreateDynamic").checked=s.createDynamicRecords;$("sCleanupPtr").checked=s.cleanupOldPtr;$("sAutosave").checked=s.autosave;
+  const s=state.settings;$("sClient").value=s.clientName;$("sServer").value=s.defaultServer;$("sZone").value=s.defaultZone;$("sError").value=s.onError;$("sOverwrite").checked=s.overwriteUnexpectedAddress;$("sConsolidate").checked=s.consolidateMultipleAddresses;$("sSkipDynamic").checked=s.skipDynamicRecords;$("sCreateDynamic").checked=s.createDynamicRecords;$("sAllowUpdateAny").checked=s.allowUpdateAny;$("sCleanupPtr").checked=s.cleanupOldPtr;$("sAutosave").checked=s.autosave;
   status("settingsStatus","");$("settingsDialog").showModal();
 }
 $("settingsBtn").onclick=$("editDefaultsBtn").onclick=openSettings;
 $("closeSettings").onclick=$("settingsCancel").onclick=()=>$("settingsDialog").close();
 $("settingsForm").onsubmit=e=>{
   e.preventDefault();try{
-    const next=normalizeSettings({clientName:$("sClient").value,defaultServer:$("sServer").value,defaultZone:$("sZone").value,defaultTtl:state.settings.defaultTtl,onError:$("sError").value,overwriteUnexpectedAddress:$("sOverwrite").checked,consolidateMultipleAddresses:$("sConsolidate").checked,skipDynamicRecords:$("sSkipDynamic").checked,createDynamicRecords:$("sCreateDynamic").checked,cleanupOldPtr:$("sCleanupPtr").checked,autosave:$("sAutosave").checked});
+    const next=normalizeSettings({clientName:$("sClient").value,defaultServer:$("sServer").value,defaultZone:$("sZone").value,defaultTtl:state.settings.defaultTtl,onError:$("sError").value,overwriteUnexpectedAddress:$("sOverwrite").checked,consolidateMultipleAddresses:$("sConsolidate").checked,skipDynamicRecords:$("sSkipDynamic").checked,createDynamicRecords:$("sCreateDynamic").checked,allowUpdateAny:$("sAllowUpdateAny").checked,cleanupOldPtr:$("sCleanupPtr").checked,autosave:$("sAutosave").checked});
     const records=state.records.map((r,i)=>normalizeRecord(r,next,i));state.settings=next;state.records=records;$("settingsDialog").close();changed("Settings saved.");
   }catch(err){status("settingsStatus",err.message,"bad");}
 };
@@ -438,7 +443,8 @@ function generateScript(mode,onError){
     "# Environment: "+config.label+"; Original IP is the configured original-site value, not captured live DNS.",
     "# Blank selected values are skipped before any DNS query, including Delete rows.",
     "# Review the plan and confirm every DNS server and zone before applying.",
-    "# No DNS zone creation, ACL changes, or client cache flushes are performed.",
+    "# No DNS zone creation or client cache flushes are performed. Existing ACLs are not directly edited.",
+    "# DR Test additions can grant broad update permissions to a DNS name if AllowUpdateAny is enabled.",
     "# Automatic PTR management runs separately after forward DNS succeeds, including skipped matching records.",
     "# A single incorrect PTR is updated. Multiple ambiguous PTRs and missing reverse zones produce warnings.",
     "# PTR failures never stop processing; reverse zones are never created automatically.",
@@ -460,6 +466,10 @@ function generateScript(mode,onError){
     "$SkipDynamicRecords = $"+(state.settings.skipDynamicRecords?"true":"false"),
     "# Add -AgeRecord to new forward/PTR records only. Does not change permissions.",
     "$CreateDynamicRecords = $"+(state.settings.createDynamicRecords?"true":"false"),
+    "# WARNING: DR TEST ONLY - NEVER USE IN PRODUCTION. Grants broad authenticated DNS update rights.",
+    "# Applies to new forward and PTR additions, independently of -AgeRecord.",
+    "# Other environments ignore this setting. Turning it off does not revoke previously granted rights.",
+    "$AllowUpdateAny = $"+(state.settings.allowUpdateAny?"true":"false"),
     "# =======================================",
     "",
     "$ErrorActionPreference = 'Stop'",
@@ -475,6 +485,8 @@ function generateScript(mode,onError){
 const PS_BODY=String.raw`
 $WriteEnabled = [bool]$Apply -and -not $Plan.validation
 $DryRun = -not $Apply -and -not $Plan.validation
+# Guard against accidentally using a saved test setting in another environment.
+$UseAllowUpdateAny = [bool]$AllowUpdateAny -and $Plan.targetEnvironment -eq 'drTest' -and -not $Plan.validation
 function Write-DryRunWarning([switch]$Finished) {
     Write-Host '============================================================' -ForegroundColor Red
     if ($Finished) { Write-Host 'WARNING: DRY RUN - NO DNS CHANGES WERE MADE.' -ForegroundColor Red }
@@ -493,6 +505,15 @@ Write-Host ('Overwrite unexpected address: ' + $OverwriteUnexpectedAddress)
 Write-Host ('Consolidate multiple addresses: ' + $ConsolidateMultipleAddresses)
 Write-Host ('Skip dynamic DNS records: ' + $SkipDynamicRecords)
 Write-Host ('Create new dynamic records: ' + $CreateDynamicRecords)
+Write-Host ('AllowUpdateAny (effective): ' + $UseAllowUpdateAny)
+if ($AllowUpdateAny) {
+    if ($UseAllowUpdateAny) {
+        Write-Host 'WARNING: -AllowUpdateAny ENABLED - DR TEST ONLY. NEVER USE IN PRODUCTION OR A SHARED PRODUCTION DNS ZONE.' -ForegroundColor Red
+        Write-Host 'Any authenticated user may update a newly added DNS name. Turning this option off later does not remove granted rights.' -ForegroundColor Red
+    } else {
+        Write-Warning '-AllowUpdateAny ignored: only the Set DR Test script supports this option.'
+    }
+}
 if ($Plan.validation) { Write-Host 'MODE: VALIDATE (read-only)' -ForegroundColor Cyan }
 elseif ($WriteEnabled) { Write-Host 'MODE: APPLY (live DNS changes)' -ForegroundColor Yellow }
 
@@ -727,6 +748,7 @@ function Add-PlannedRecord($item) {
     $p.Name = $item.name
     $p.Confirm = $false
     if ($CreateDynamicRecords) { $p.AgeRecord = $true }
+    if ($UseAllowUpdateAny) { $p.AllowUpdateAny = $true }
     $side = $item.desired
     $newTtl = $side.ttl
     if ($null -eq $newTtl) { $newTtl = $Plan.defaultTtl }
@@ -1280,7 +1302,9 @@ function openText(mode){
 }
 function refreshScript(){
   const mode=$("scriptMode").value,config=SCRIPT_MODES[mode],validation=config?.validation;
-  $("scriptNote").textContent=validation?"Read-only validation of the selected environment. Blank targets are skipped. PTR warnings are nonfatal.":"Default dry run. Use -Apply for live DNS changes. Blank targets are skipped; blank source values warn only. Overwrite unexpected IP: "+(state.settings.overwriteUnexpectedAddress?"ON":"OFF")+" | Consolidate round-robin IPs: "+(state.settings.consolidateMultipleAddresses?"ON":"OFF")+" | Skip dynamic records: "+(state.settings.skipDynamicRecords?"ON":"OFF")+" | Create dynamic records: "+(state.settings.createDynamicRecords?"ON":"OFF")+". Settings are editable near the top of the script.";
+  $("scriptNote").textContent=validation?"Read-only validation of the selected environment. Blank targets are skipped. PTR warnings are nonfatal.":"Default dry run. Use -Apply for live DNS changes. Blank targets are skipped; blank source values warn only. Overwrite unexpected IP: "+(state.settings.overwriteUnexpectedAddress?"ON":"OFF")+" | Consolidate round-robin IPs: "+(state.settings.consolidateMultipleAddresses?"ON":"OFF")+" | Skip dynamic records: "+(state.settings.skipDynamicRecords?"ON":"OFF")+" | Create dynamic records: "+(state.settings.createDynamicRecords?"ON":"OFF")+" | AllowUpdateAny: "+(state.settings.allowUpdateAny?(mode==="set-dr-test"?"ON (TEST ONLY)":"IGNORED (not Set DR Test)"):"OFF")+". Settings are editable near the top of the script.";
+  $("scriptNote").className="notice"+(state.settings.allowUpdateAny?" error":"");
+  if(state.settings.allowUpdateAny)$("scriptNote").textContent+=mode==="set-dr-test"?" WARNING: -AllowUpdateAny is for isolated DR Test zones only. Any authenticated user may update newly added names; disabling the setting will not revoke existing grants.":" WARNING: -AllowUpdateAny is ignored in this mode; only Set DR Test honors it.";
   try{$("dialogText").value=generateScript(mode,$("scriptError").value);$("dialogCopy").disabled=$("dialogDownload").disabled=false;status("dialogStatus","");}
   catch(e){$("dialogText").value="";$("dialogCopy").disabled=$("dialogDownload").disabled=true;status("dialogStatus",e.message,"bad");}
 }
