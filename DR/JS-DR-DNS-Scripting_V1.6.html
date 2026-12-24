@@ -7,7 +7,7 @@
 <meta name="git" content="https://github.com/jselinger/General-Scripts/tree/main/DR">
 <meta name="description" content="Offline Windows DNS change, disaster recovery and PowerShell script generator">
 <meta name="application-name" content="JS-DR-DNS-Scripting">
-<meta name="version" content="1.4">
+<meta name="version" content="1.6">
 <meta name="dns-record-environments" content="Original IP, DR Production, DR Test">
 <meta name="json-schema-version" content="2">
 <title>JS-DR-DNS-Scripting</title>
@@ -49,6 +49,8 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
     <div class="setting"><span>On error</span><strong id="errorModeText">Continue</strong></div>
     <div class="setting"><span>Overwrite unexpected IP</span><strong id="overwriteText">On</strong></div>
     <div class="setting"><span>Consolidate round-robin IPs</span><strong id="consolidateText">On</strong></div>
+    <div class="setting"><span>Skip dynamic records</span><strong id="skipDynamicText">On</strong></div>
+    <div class="setting"><span>Create dynamic records</span><strong id="createDynamicText">Off</strong></div>
     <div class="setting"><span>Autosave</span><strong id="autosaveText">On</strong></div>
     <button type="button" id="editDefaultsBtn">Edit defaults</button>
   </div>
@@ -92,7 +94,7 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
   </section>
   <p id="appStatus" role="status" aria-live="polite" class="status"></p>
 </main>
-<footer><span>JS-DR-DNS-Scripting · V 1.4</span><span>Script-BY: Josh Selinger with AI</span></footer>
+<footer><span>JS-DR-DNS-Scripting · V 1.6</span><span>Script-BY: Josh Selinger with AI</span></footer>
 <dialog id="textDialog" aria-labelledby="dialogTitle">
   <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" id="closeText" aria-label="Close popup">×</button></div>
   <div class="dialog-body">
@@ -102,7 +104,7 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
       <div class="field"><label for="scriptError">On error</label><select id="scriptError"><option value="stop">Stop on first error</option><option value="continue">Continue processing</option></select></div>
     </div>
     <div id="scriptNote" class="notice" hidden></div>
-    <div id="csvOptions" hidden><div class="field"><label for="csvMode">Import mode</label><select id="csvMode"><option value="append">Append records</option><option value="replace">Replace all records</option></select></div><small>Header: Servername,ProdIP,DRIP,DRTESTIP. Servername is required; any IP may be blank. Use relative names or full names in the default DNS zone.</small></div>
+    <div id="csvOptions" hidden><div class="field"><label for="csvMode">Import mode</label><select id="csvMode"><option value="append">Append records</option><option value="replace">Replace all records</option></select></div><small>Header: Servername,ProdIP,DRIP,DRTESTIP. Servername is required; any IP may be blank. Names without a dot use the default zone. Full names are split at the first dot: hostname.example.local → hostname in zone example.local.</small></div>
     <label class="sr-only" for="dialogText">JSON or PowerShell text</label><textarea id="dialogText" spellcheck="false" wrap="off"></textarea>
     <input id="jsonFileInput" type="file" accept=".json,application/json" hidden aria-label="Select a JSON file">
     <div id="dialogStatus" role="status" aria-live="polite" class="status"></div>
@@ -122,6 +124,10 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
       <label class="check"><input id="sOverwrite" type="checkbox" checked> Overwrite an unexpected IP when exactly one matching A or AAAA record exists</label>
       <small>Applies to Update and Add or update. If the current IP is not configured, warn and use the live address as the source.</small>
       <label class="check"><input id="sConsolidate" type="checkbox" checked> Replace multiple A or AAAA addresses with the selected IP (round-robin)</label>
+      <label class="check"><input id="sSkipDynamic" type="checkbox" checked> Skip dynamic DNS records (including PTRs)</label>
+      <small>Leaves the entire same-name/type record set unchanged if any existing entry is aging-enabled or its aging status is unknown.</small>
+      <label class="check"><input id="sCreateDynamic" type="checkbox"> Create new records as dynamic (enable aging)</label>
+      <small>Off by default. Uses -AgeRecord for new forward and PTR records only; does not grant dynamic-update permissions or change existing record aging.</small>
       <small>Independent of the single-IP overwrite setting. On Update/Add or update, the selected IP is established first, then other addresses of the same name, zone and record type are removed.</small>
       <label class="check"><input id="sCleanupPtr" type="checkbox"> Remove old IP PTR after successful forward and new PTR changes (optional)</label>
       <small>Only a matching old PTR is removed. Missing reverse zones and PTR failures never stop the script.</small>
@@ -135,13 +141,13 @@ dialog{border:1px solid #bacddd;border-radius:12px;padding:0;width:min(860px,cal
 
 <script>
 "use strict";
-const VERSION="1.4", AUTHOR="Josh Selinger with AI", GIT="https://github.com/jselinger/General-Scripts/tree/main/DR", FORMAT="JS-DR-DNS-Scripting", SCHEMA=2;
+const VERSION="1.6", AUTHOR="Josh Selinger with AI", GIT="https://github.com/jselinger/General-Scripts/tree/main/DR", FORMAT="JS-DR-DNS-Scripting", SCHEMA=2;
 const STORAGE_KEY="js-dr-dns-scripting.state.v2";
 const TYPES=["A","AAAA","CNAME","PTR","MX","TXT","SRV"];
 const ACTIONS={update:"Update",add:"Add",upsert:"Add or update",delete:"Delete"};
 const $=id=>document.getElementById(id);
 const clone=x=>JSON.parse(JSON.stringify(x));
-const blankSettings=()=>({clientName:"",defaultServer:"",defaultZone:"",defaultTtl:null,onError:"continue",overwriteUnexpectedAddress:true,consolidateMultipleAddresses:true,cleanupOldPtr:false,autosave:true});
+const blankSettings=()=>({clientName:"",defaultServer:"",defaultZone:"",defaultTtl:null,onError:"continue",overwriteUnexpectedAddress:true,consolidateMultipleAddresses:true,skipDynamicRecords:true,createDynamicRecords:false,cleanupOldPtr:false,autosave:true});
 const blankState=()=>({format:FORMAT,schemaVersion:SCHEMA,appVersion:VERSION,"Script-BY":AUTHOR,git:GIT,settings:blankSettings(),records:[]});
 let state=blankState(), editIndex=-1, popupMode="", storageAvailable=true;
 let jsonFileRequest=0;
@@ -186,7 +192,7 @@ function normalizeSettings(input){
   const s=obj(input,"Settings");
   const zone=str(s.defaultZone,"Default zone",254).trim();
   if(!["stop","continue"].includes(s.onError))fail("Invalid error handling setting.");
-  return {clientName:str(s.clientName??"","Client Name",200).replace(/[\r\n\t]+/g," ").trim(),defaultServer:server(s.defaultServer,"Default server"),defaultZone:zone?dnsName(zone,"Default zone",{allowUnderscore:true}):"",defaultTtl:ttl(s.defaultTtl??null,"Default TTL"),onError:s.onError,overwriteUnexpectedAddress:bool(s.overwriteUnexpectedAddress??true,"Overwrite unexpected IP"),consolidateMultipleAddresses:bool(s.consolidateMultipleAddresses??true,"Consolidate round-robin IPs"),cleanupOldPtr:bool(s.cleanupOldPtr??false,"Old PTR cleanup"),autosave:bool(s.autosave,"Autosave")};
+  return {clientName:str(s.clientName??"","Client Name",200).replace(/[\r\n\t]+/g," ").trim(),defaultServer:server(s.defaultServer,"Default server"),defaultZone:zone?dnsName(zone,"Default zone",{allowUnderscore:true}):"",defaultTtl:ttl(s.defaultTtl??null,"Default TTL"),onError:s.onError,overwriteUnexpectedAddress:bool(s.overwriteUnexpectedAddress??true,"Overwrite unexpected IP"),consolidateMultipleAddresses:bool(s.consolidateMultipleAddresses??true,"Consolidate round-robin IPs"),skipDynamicRecords:bool(s.skipDynamicRecords??true,"Skip dynamic records"),createDynamicRecords:bool(s.createDynamicRecords??false,"Create dynamic records"),cleanupOldPtr:bool(s.cleanupOldPtr??false,"Old PTR cleanup"),autosave:bool(s.autosave,"Autosave")};
 }
 function normalizeSide(input,type,label){
   const x=obj(input,label), raw=str(x.value,label+" value",16000), result={value:"",ttl:ttl(x.ttl??null,label+" TTL")};
@@ -252,6 +258,8 @@ function renderDefaults(){
   $("errorModeText").textContent=state.settings.onError==="stop"?"Stop":"Continue";
   $("overwriteText").textContent=state.settings.overwriteUnexpectedAddress?"On":"Off";
   $("consolidateText").textContent=state.settings.consolidateMultipleAddresses?"On":"Off";
+  $("skipDynamicText").textContent=state.settings.skipDynamicRecords?"On":"Off";
+  $("createDynamicText").textContent=state.settings.createDynamicRecords?"On":"Off";
   $("autosaveText").textContent=!storageAvailable?"Unavailable":state.settings.autosave?"On":"Off";
   $("rServer").placeholder=state.settings.defaultServer||"Local computer";
   $("rZone").placeholder=state.settings.defaultZone||"Set zone or default";
@@ -387,14 +395,14 @@ $("sampleBtn").onclick=()=>{
   resetForm();changed("Loaded three disabled example records.");
 };
 function openSettings(){
-  const s=state.settings;$("sClient").value=s.clientName;$("sServer").value=s.defaultServer;$("sZone").value=s.defaultZone;$("sError").value=s.onError;$("sOverwrite").checked=s.overwriteUnexpectedAddress;$("sConsolidate").checked=s.consolidateMultipleAddresses;$("sCleanupPtr").checked=s.cleanupOldPtr;$("sAutosave").checked=s.autosave;
+  const s=state.settings;$("sClient").value=s.clientName;$("sServer").value=s.defaultServer;$("sZone").value=s.defaultZone;$("sError").value=s.onError;$("sOverwrite").checked=s.overwriteUnexpectedAddress;$("sConsolidate").checked=s.consolidateMultipleAddresses;$("sSkipDynamic").checked=s.skipDynamicRecords;$("sCreateDynamic").checked=s.createDynamicRecords;$("sCleanupPtr").checked=s.cleanupOldPtr;$("sAutosave").checked=s.autosave;
   status("settingsStatus","");$("settingsDialog").showModal();
 }
 $("settingsBtn").onclick=$("editDefaultsBtn").onclick=openSettings;
 $("closeSettings").onclick=$("settingsCancel").onclick=()=>$("settingsDialog").close();
 $("settingsForm").onsubmit=e=>{
   e.preventDefault();try{
-    const next=normalizeSettings({clientName:$("sClient").value,defaultServer:$("sServer").value,defaultZone:$("sZone").value,defaultTtl:state.settings.defaultTtl,onError:$("sError").value,overwriteUnexpectedAddress:$("sOverwrite").checked,consolidateMultipleAddresses:$("sConsolidate").checked,cleanupOldPtr:$("sCleanupPtr").checked,autosave:$("sAutosave").checked});
+    const next=normalizeSettings({clientName:$("sClient").value,defaultServer:$("sServer").value,defaultZone:$("sZone").value,defaultTtl:state.settings.defaultTtl,onError:$("sError").value,overwriteUnexpectedAddress:$("sOverwrite").checked,consolidateMultipleAddresses:$("sConsolidate").checked,skipDynamicRecords:$("sSkipDynamic").checked,createDynamicRecords:$("sCreateDynamic").checked,cleanupOldPtr:$("sCleanupPtr").checked,autosave:$("sAutosave").checked});
     const records=state.records.map((r,i)=>normalizeRecord(r,next,i));state.settings=next;state.records=records;$("settingsDialog").close();changed("Settings saved.");
   }catch(err){status("settingsStatus",err.message,"bad");}
 };
@@ -447,6 +455,11 @@ function generateScript(mode,onError){
     "# Replace multiple same-name A/AAAA addresses with the selected environment IP.",
     "# Establish and verify the target first, then remove stale addresses of that type.",
     "$ConsolidateMultipleAddresses = $"+(state.settings.consolidateMultipleAddresses?"true":"false"),
+    "# Skip existing aging-enabled DNS records (including PTRs).",
+    "# Mixed static/dynamic record sets and unknown aging states are protected when enabled.",
+    "$SkipDynamicRecords = $"+(state.settings.skipDynamicRecords?"true":"false"),
+    "# Add -AgeRecord to new forward/PTR records only. Does not change permissions.",
+    "$CreateDynamicRecords = $"+(state.settings.createDynamicRecords?"true":"false"),
     "# =======================================",
     "",
     "$ErrorActionPreference = 'Stop'",
@@ -478,6 +491,8 @@ if ($Plan.clientName) { Write-Host ('CLIENT: ' + $Plan.clientName) }
 Write-Host ('TARGET: ' + $Plan.targetLabel)
 Write-Host ('Overwrite unexpected address: ' + $OverwriteUnexpectedAddress)
 Write-Host ('Consolidate multiple addresses: ' + $ConsolidateMultipleAddresses)
+Write-Host ('Skip dynamic DNS records: ' + $SkipDynamicRecords)
+Write-Host ('Create new dynamic records: ' + $CreateDynamicRecords)
 if ($Plan.validation) { Write-Host 'MODE: VALIDATE (read-only)' -ForegroundColor Cyan }
 elseif ($WriteEnabled) { Write-Host 'MODE: APPLY (live DNS changes)' -ForegroundColor Yellow }
 
@@ -575,6 +590,43 @@ function Get-Matches($item, $side, $records) {
     }
 }
 
+# Timestamp indicates eligibility for aging, not the original registration method.
+# An empty or zero timestamp is static. Missing property metadata is treated
+# as unknown rather than assuming it is safe to overwrite the record.
+function Get-RecordAgingKind($record) {
+    if ($null -eq $record -or $null -eq $record.PSObject.Properties['Timestamp']) {
+        return 'Unknown'
+    }
+    $stamp = [string]$record.Timestamp
+    if ([string]::IsNullOrWhiteSpace($stamp) -or $stamp.Trim() -eq '0') { return 'Static' }
+    return 'Dynamic'
+}
+
+function Get-AgingProtection($records, $item) {
+    if (-not $SkipDynamicRecords) { return '' }
+    $kinds = @(foreach ($rr in $records) {
+        $kind = Get-RecordAgingKind $rr
+        # A target just created by this operation with -AgeRecord may be
+        # read back and retained while stale static addresses are removed.
+        # This is not permission to update/delete an aging-enabled record.
+        if ($kind -eq 'Dynamic' -and $item.newDynamicTarget -and
+            $null -ne $item.desired -and (Test-RecordData $rr $item.desired $item.type)) { continue }
+        $kind
+    })
+    if ($kinds -contains 'Dynamic') { return 'DYNAMIC RECORD' }
+    if ($kinds -contains 'Unknown') { return 'UNKNOWN AGING' }
+    return ''
+}
+
+function Assert-EditableRecordSet($item) {
+    if (-not $WriteEnabled) { throw 'Internal guard: attempted DNS write outside apply mode.' }
+    if (-not $SkipDynamicRecords) { return }
+    # Re-read the live same-name/type set immediately before each mutation.
+    $live = @(Get-NodeRecords $item | Where-Object { [string]$_.RecordType -ieq [string]$item.type })
+    $reason = Get-AgingProtection $live $item
+    if ($reason) { throw "DNS set became protected ($reason); no further changes attempted." }
+}
+
 function Get-State($item) {
     $node = @(Get-NodeRecords $item)
     foreach ($rr in $node) {
@@ -586,6 +638,10 @@ function Get-State($item) {
         }
     }
     $sameType = @($node | Where-Object { [string]$_.RecordType -ieq [string]$item.type })
+    $protection = Get-AgingProtection $sameType $item
+    if ($protection) {
+        return @{ Node = $node; SameType = $sameType; Old = @(); New = @(); SameValue = $false; Protection = $protection }
+    }
     $old = @(Get-Matches $item $item.expected $sameType)
     $new = @(Get-Matches $item $item.desired $sameType)
     if ($old.Count -gt 1 -or $new.Count -gt 1) {
@@ -595,7 +651,7 @@ function Get-State($item) {
     if ($old.Count -eq 1 -and $null -ne $item.desired) {
         $sameValue = Test-RecordData $old[0] $item.desired $item.type
     }
-    return @{ Node = $node; SameType = $sameType; Old = $old; New = $new; SameValue = $sameValue }
+    return @{ Node = $node; SameType = $sameType; Old = $old; New = $new; SameValue = $sameValue; Protection = '' }
 }
 
 function Get-AddressValue($record, [string]$type) {
@@ -651,19 +707,26 @@ function Resolve-ForwardMatch($item, $current) {
 }
 
 function Test-DesiredState($item, $current) {
+    if ($current.Protection) { return $false }
     if ($item.conflict) { return $false }
     if ($item.consolidate -and $current.SameType.Count -ne 1) { return $false }
     if ($null -eq $item.desired) { return ($current.Old.Count -eq 0) }
     if ($current.New.Count -ne 1) { return $false }
+    if ($item.newDynamicTarget -and (Get-RecordAgingKind $current.New[0]) -ne 'Dynamic') {
+        Write-Warning 'New record was created, but the DNS server did not report an aging-enabled timestamp.'
+    }
     if ($current.Old.Count -gt 0 -and -not $current.SameValue) { return $false }
     return (Test-Ttl $current.New[0] $item.desired)
 }
 
 function Add-PlannedRecord($item) {
+    Assert-EditableRecordSet $item
+    # Without -AgeRecord a new record is static; opt in only when requested.
     $p = Get-ServerArgs $item
     $p.ZoneName = $item.zone
     $p.Name = $item.name
     $p.Confirm = $false
+    if ($CreateDynamicRecords) { $p.AgeRecord = $true }
     $side = $item.desired
     $newTtl = $side.ttl
     if ($null -eq $newTtl) { $newTtl = $Plan.defaultTtl }
@@ -680,9 +743,14 @@ function Add-PlannedRecord($item) {
         }
         default { throw "Unsupported record type: $($item.type)" }
     }
+    if ($CreateDynamicRecords) { $item.newDynamicTarget = $true }
 }
 
 function Set-PlannedRecord($item, $oldRecord) {
+    Assert-EditableRecordSet $item
+    if ($SkipDynamicRecords -and (Get-RecordAgingKind $oldRecord) -ne 'Static') {
+        throw 'Protected aging-enabled or unknown record; update refused.'
+    }
     $p = Get-ServerArgs $item
     $p.ZoneName = $item.zone
     $p.Confirm = $false
@@ -716,6 +784,10 @@ function Set-PlannedRecord($item, $oldRecord) {
 }
 
 function Remove-PlannedRecord($item, $oldRecord) {
+    Assert-EditableRecordSet $item
+    if ($SkipDynamicRecords -and (Get-RecordAgingKind $oldRecord) -ne 'Static') {
+        throw 'Protected aging-enabled or unknown record; deletion refused.'
+    }
     $p = Get-ServerArgs $item
     $p.ZoneName = $item.zone
     # InputObject is the exact matched record, not a name/type wildcard.
@@ -867,6 +939,7 @@ function Sync-TargetPtr($forwardItem) {
     }
     $ptr = New-ReverseItem $forwardItem $address $target
     $current = Get-State $ptr
+    if ($current.Protection) { return "Skipped protected PTR for $($address): $($current.Protection)." }
     if ($current.SameType.Count -gt 1) {
         throw "Multiple PTR records exist for $address; refusing to choose or delete ambiguous values."
     }
@@ -906,6 +979,7 @@ function Remove-OldMatchingPtr($forwardItem) {
     }
     $ptr = New-ReverseItem $forwardItem ([string]$forwardItem.expected.value) $target
     $current = Get-State $ptr
+    if ($current.Protection) { return "Skipped protected old PTR for $($beforeIP): $($current.Protection)." }
     if ($current.New.Count -eq 0) { return "No matching old PTR to remove for $beforeIP" }
     # Never remove other hostnames, and never do cleanup if the new PTR failed.
     if ($current.New.Count -ne 1) { throw "Old PTR for $beforeIP is ambiguous." }
@@ -988,6 +1062,13 @@ foreach ($item in $workItems) {
         $key = [string]$item.server + '|' + [string]$item.zone
         if (-not $zoneChecks[$key].OK) { throw $zoneChecks[$key].Message }
         $current = Get-State $item
+        if ($current.Protection) {
+            $result = 'SKIPPED - ' + $current.Protection
+            $detail = 'Existing same-name/type record set is protected by Skip dynamic records; no changes or PTR actions attempted.'
+            Write-Host ("[{0}] {1}: {2}" -f $result, $label, $detail) -ForegroundColor Yellow
+            $results += [pscustomobject]@{ Order = $item.order; Server = $serverLabel; Zone = $item.zone; Name = $item.name; Type = $item.type; Result = $result; Detail = $detail; PTR = ''; PTRDetail = '' }
+            continue
+        }
         Resolve-ForwardMatch $item $current
         if (-not $Plan.validation -and $item.action -in @('update','upsert') -and $item.type -in @('A','AAAA')) {
             if ($item.missingSources.Count -gt 0) {
@@ -1067,8 +1148,8 @@ foreach ($item in $workItems) {
         $result -in @('SUCCESS','SKIPPED','PASS','WOULD CHANGE')) {
         try {
             $ptrDetail = Sync-TargetPtr $item
-            $ptrResult = if (-not $WriteEnabled -and -not $Plan.validation -and $ptrDetail.StartsWith('Would ')) { 'WOULD CHANGE' } else { 'OK' }
-            if ($Plan.cleanupOldPtr -and -not $Plan.validation) {
+            $ptrResult = if ($ptrDetail.StartsWith('Skipped ')) { 'SKIPPED' } elseif (-not $WriteEnabled -and -not $Plan.validation -and $ptrDetail.StartsWith('Would ')) { 'WOULD CHANGE' } else { 'OK' }
+            if ($Plan.cleanupOldPtr -and -not $Plan.validation -and $ptrResult -ne 'SKIPPED') {
                 $cleanupItems = @($item)
                 if ($item.consolidate) {
                     $cleanupItems = @($item.oldAddresses | ForEach-Object {
@@ -1082,6 +1163,7 @@ foreach ($item in $workItems) {
                         $cleanup = Remove-OldMatchingPtr $cleanupItem
                         if ($cleanup) {
                             $ptrDetail += '; ' + $cleanup
+                            if ($cleanup.StartsWith('Skipped ')) { Write-Warning ("{0}: {1}" -f $label, $cleanup) }
                             if ($ptrResult -ne 'WARNING' -and -not $WriteEnabled -and $cleanup.StartsWith('Would ')) { $ptrResult = 'WOULD CHANGE' }
                         }
                     } catch {
@@ -1091,7 +1173,8 @@ foreach ($item in $workItems) {
                     }
                 }
             }
-            Write-Host ("[PTR {0}] {1}: {2}" -f $ptrResult, $label, $ptrDetail) -ForegroundColor Green
+            $ptrColor = if ($ptrResult -in @('SKIPPED','WARNING')) { 'Yellow' } else { 'Green' }
+            Write-Host ("[PTR {0}] {1}: {2}" -f $ptrResult, $label, $ptrDetail) -ForegroundColor $ptrColor
         }
         catch {
             $ptrResult = 'WARNING'
@@ -1163,13 +1246,16 @@ function csvRecords(text,settings){
     try {
       if(row.fields.length>headers.length)fail("Too many columns.");
       const get=key=>(row.fields[headers.indexOf(key)]??"").trim();
-      let name=get("servername");if(!name)fail("Servername is required.");
-      const z=settings.defaultZone.toLowerCase(), candidate=name.toLowerCase().replace(/\.$/,"");
-      if(z&&candidate===z)name="@";
-      else if(z&&candidate.endsWith("."+z))name=candidate.slice(0,-z.length-1);
-      else if(name.endsWith("."))fail("Fully qualified server name must use the configured default DNS zone.");
+      const suppliedName=get("servername");if(!suppliedName)fail("Servername is required.");
+      // Split at the first dot, regardless of the configured default zone.
+      // Preserve the supplied zone explicitly, even when it matches the default.
+      const candidate=suppliedName.replace(/\.$/,"");
+      const dot=candidate.indexOf(".");
+      const name=dot<0?candidate:candidate.slice(0,dot);
+      const zone=dot<0?"":candidate.slice(dot+1);
+      if(suppliedName.includes(".")&&(!name||!zone||zone.startsWith(".")||zone.endsWith(".")))fail("Qualified Servername must contain a hostname followed by a valid DNS zone.");
       const side=key=>{const v=get(key);return v?{value:ipv4(v,key),ttl:null}:null;};
-      records.push(normalizeRecord({enabled:true,server:"",zone:"",name,type:"A",action:"upsert",original:side("prodip"),drProduction:side("drip"),drTest:side("drtestip"),createPtr:true,notes:""},settings,records.length));
+      records.push(normalizeRecord({enabled:true,server:"",zone,name,type:"A",action:"upsert",original:side("prodip"),drProduction:side("drip"),drTest:side("drtestip"),createPtr:true,notes:""},settings,records.length));
     }catch(e){errors.push("Line "+row.line+": "+e.message);}
   }
   if(errors.length)fail(errors.slice(0,20).join("\n")+(errors.length>20?"\n…and "+(errors.length-20)+" more invalid rows.":"")+"\nNo records were imported.");
@@ -1194,7 +1280,7 @@ function openText(mode){
 }
 function refreshScript(){
   const mode=$("scriptMode").value,config=SCRIPT_MODES[mode],validation=config?.validation;
-  $("scriptNote").textContent=validation?"Read-only validation of the selected environment. Blank targets are skipped. PTR warnings are nonfatal.":"Default dry run. Use -Apply for live DNS changes. Blank targets are skipped; blank source values warn only. Overwrite unexpected IP: "+(state.settings.overwriteUnexpectedAddress?"ON":"OFF")+" | Consolidate round-robin IPs: "+(state.settings.consolidateMultipleAddresses?"ON":"OFF")+". Both settings are editable near the top of the script.";
+  $("scriptNote").textContent=validation?"Read-only validation of the selected environment. Blank targets are skipped. PTR warnings are nonfatal.":"Default dry run. Use -Apply for live DNS changes. Blank targets are skipped; blank source values warn only. Overwrite unexpected IP: "+(state.settings.overwriteUnexpectedAddress?"ON":"OFF")+" | Consolidate round-robin IPs: "+(state.settings.consolidateMultipleAddresses?"ON":"OFF")+" | Skip dynamic records: "+(state.settings.skipDynamicRecords?"ON":"OFF")+" | Create dynamic records: "+(state.settings.createDynamicRecords?"ON":"OFF")+". Settings are editable near the top of the script.";
   try{$("dialogText").value=generateScript(mode,$("scriptError").value);$("dialogCopy").disabled=$("dialogDownload").disabled=false;status("dialogStatus","");}
   catch(e){$("dialogText").value="";$("dialogCopy").disabled=$("dialogDownload").disabled=true;status("dialogStatus",e.message,"bad");}
 }
